@@ -86,24 +86,13 @@ class PhysicalFactors:
 
     def temperature_dependencies(self) -> float:
         """
-        Computes delay scaling due to temperature.
+        Computes delay scaling due to temperature (with voltage held at V_nom).
         """
 
-        m = self.m
-        alpha = self.alpha
-
         T_nom_K = self.T_nom_C + 273.15
-        V_nom = self.V_nom
-
         current_T_K = self.temperature + 273.15
 
-        temp_term = np.power(current_T_K / T_nom_K, m)
-        volt_term = np.power(self.vdd / V_nom, alpha)
-
-        if volt_term == 0:
-            return float("inf")
-
-        return temp_term / volt_term
+        return float(np.power(current_T_K / T_nom_K, self.m))
 
 
     def voltage_dependencies(self) -> float:

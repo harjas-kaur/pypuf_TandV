@@ -179,7 +179,7 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
     """
 
     def __init__(self, n: int, ff: List[Tuple[int, int]], seed: int = None,
-                 noisiness: float = 0.05, temperature: float = None, vdd: float = None, m: float = 1.5, alpha: float = 1.2, T_factor: bool = None, V_factor: bool = None) -> None:
+                 noisiness: float = 0, temperature: float = None, vdd: float = None, m: float = 1.5, alpha: float = 1.2, T_factor: bool = None, V_factor: bool = None) -> None:
         """
         Initialize a Feed-Forward Arbiter PUF Simulation.
 
@@ -208,9 +208,9 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
         
         # Auto-detect T_factor and V_factor if not explicitly set
         if T_factor is None:
-            T_factor = temperature != 20
+            T_factor = temperature is not None and temperature != 20
         if V_factor is None:
-            V_factor = vdd != 1.35
+            V_factor = vdd is not None and vdd != 1.35
 
         super().__init__(
             weight_array=self.normal_weights(
@@ -333,9 +333,9 @@ class XORFeedForwardArbiterPUF(XORPUF):
         
         # Auto-detect T_factor and V_factor if not explicitly set
         if T_factor is None:
-            T_factor = temperature != 20
+            T_factor = temperature is not None and temperature != 20
         if V_factor is None:
-            V_factor = vdd != 1.35
+            V_factor = vdd is not None and vdd != 1.35
 
         if not ff:
             ff = [[]]
@@ -469,8 +469,8 @@ class RandomTransformationPUF(XORArbiterPUF):
         assert result.shape == (N, k, n), 'The resulting challenges have not the desired shape.'
         return result
 
-    def __init__(self, n: int, k: int, seed: int = None, noisiness: float = 0) -> None:
-        super().__init__(n, k, seed, self.transform_random, noisiness)
+    def __init__(self, n: int, k: int, seed: int = None, noisiness: float = 0, temperature: float = None, vdd: float = None, m: float = 1.5, alpha: float = 1.2, T_factor: bool = None, V_factor: bool = None) -> None:
+        super().__init__(n, k, seed, self.transform_random, noisiness, temperature=temperature, vdd=vdd, m=m, alpha=alpha, T_factor=T_factor, V_factor=V_factor)
 
 
 class PermutationPUF(XORArbiterPUF):

@@ -310,7 +310,7 @@ class LTFArray(Simulation):
             sub_challenges[:, :, i] *= sub_challenges[:, :, i + 1]
 
     @classmethod
-    def normal_weights(cls, n: int, k: int, seed: int, mu: float = 0, sigma: float = 1, *, T_factor: bool, V_factor: bool, temperature: float, vdd: float) -> ndarray:
+    def normal_weights(cls, n: int, k: int, seed: int, mu: float = 0, sigma: float = 1, *, T_factor: bool = False, V_factor: bool = False, temperature: Optional[float] = None, vdd: Optional[float] = None) -> ndarray:
         """
         Returns weights for an array of k LTFs of size n each.
         The weights are drawn from a normal distribution with given
@@ -479,8 +479,13 @@ class LTFArray(Simulation):
             f'Sub-challenges shape {sub_challenges.shape} does not match expected (N, {k}, {n}).'
 
         # 1. Calculate the environmental scaling factor dynamically
-        physical_factors = PhysicalFactors(temperature=self.temperature, vdd=self.vdd, m=self.m, alpha=self.alpha)
-        scaling_factor = physical_factors.process(Tfactor=self.T_factor, Vfactor=self.V_factor)
+        if not (self.T_factor or self.V_factor) or (self.temperature is None and self.vdd is None):
+            scaling_factor = 1.0
+        else:
+            temp = 20 if self.temperature is None else self.temperature
+            vdd = 1.35 if self.vdd is None else self.vdd
+            physical_factors = PhysicalFactors(temperature=temp, vdd=vdd, m=self.m, alpha=self.alpha)
+            scaling_factor = physical_factors.process(Tfactor=self.T_factor, Vfactor=self.V_factor)
 
         # 2. Apply the scaling factor to the main delay weights (all columns except the last one)
         # The scaling_factor must be broadcastable to the shape of the weights.

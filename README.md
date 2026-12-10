@@ -103,18 +103,30 @@ cd pypuf_TandV
 pip install -r requirements.txt
 ```
 
-[[ Add a short, minimal usage example here, e.g. instantiating an
-environment-aware Arbiter PUF via `PhysicalFactors` and evaluating it at a given
-(T, V) point, once the public API is finalized. For fuller worked examples and
-notebooks, point readers to pypuf-temp. ]]
+```python
+from pypuf.io import random_inputs
+from pypuf.simulation import ArbiterPUF
+from pypuf.simulation.temp_voltage import PhysicalFactors
+
+# Compute the Alpha-Power Law delay-scaling factor at 85°C, 0.9V
+pf = PhysicalFactors(temperature=85.0, vdd=0.9)
+scale = pf.process(Tfactor=True, Vfactor=True)
+
+# Instantiate an environment-aware Arbiter PUF and evaluate challenges
+puf = ArbiterPUF(n=64, seed=1, noisiness=0.05, temperature=85.0, vdd=0.9)
+challenges = random_inputs(n=64, N=10, seed=42)
+responses = puf.eval(challenges)
+```
+
+For fuller worked examples and notebooks reproducing the paper's experiments, see
+[pypuf-temp](https://github.com/harjas-kaur/pypuf-temp).
 
 ## Repository Structure
 
-[[ Fill in once finalized, e.g.:
-- `pypuf_TandV/` — core library (delay-scaling model, `PhysicalFactors`,
-  environment-aware LTF evaluation)
-- `tests/` — unit tests
-]]
+- `pypuf/simulation/temp_voltage.py` — `PhysicalFactors` Alpha-Power Law delay-scaling model
+- `pypuf/simulation/base.py` — environment-aware `LTFArray` / `NoisyLTFArray` evaluation
+- `pypuf/simulation/delay.py` — delay-based PUF architectures (`ArbiterPUF`, `XORArbiterPUF`, etc.) accepting `temperature`, `vdd`, `m`, and `alpha`
+- `test/simulation/` — unit tests for simulation and environmental modeling (`test_temp_voltage.py`, `test_base.py`, `test_delay.py`)
 
 ## Paper
 
