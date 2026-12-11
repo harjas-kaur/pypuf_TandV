@@ -1,0 +1,647 @@
+import math
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Tuple
+import warnings
+
+import numpy as np
+import pytest
+
+from pypuf.io import ChallengeResponseSet, random_inputs
+from pypuf.metrics import reliability_at_point
+from pypuf.simulation import (
+    ArbiterPUF,
+    BistableRingPUF,
+    FeedForwardArbiterPUF,
+    InterposePUF,
+    LTFArray,
+    LightweightSecurePUF,
+    PermutationPUF,
+    RandomTransformationPUF,
+    Simulation,
+    XORArbiterPUF,
+    XORBistableRingPUF,
+    XORFeedForwardArbiterPUF,
+)
+from pypuf.simulation.tech_profile import (
+    TECH_PROFILES_DIR,
+    TechProfile,
+    list_tech_profiles,
+    load_tech_profile,
+)
+from pypuf.simulation.temp_voltage import PhysicalFactors
+
+
+ALL_PTM_PROFILES = [
+    "ptm_180nm_bulk",
+    "ptm_130nm_bulk",
+    "ptm_90nm_bulk",
+    "ptm_65nm_lp",
+    "ptm_45nm_bulk",
+    "ptm_45nm_mgk",
+    "ptm_45nm_hp",
+    "ptm_45nm_lp",
+    "ptm_32nm_bulk",
+    "ptm_32nm_mgk",
+    "ptm_32nm_hp",
+    "ptm_32nm_lp",
+    "ptm_22nm_bulk",
+    "ptm_22nm_mgk",
+    "ptm_22nm_hp",
+    "ptm_22nm_lp",
+    "ptm_16nm_hp",
+    "ptm_16nm_lp",
+]
+ALL_BUNDLED_PROFILES = ["isvlsi2026", *ALL_PTM_PROFILES]
+
+
+def _analytical_eq2(
+    prof: TechProfile,
+    temperature: float,
+    vdd: float,
+    T_factor: bool = True,
+    V_factor: bool = True,
+) -> float:
+    if not T_factor and not V_factor:
+        return 1.0
+    eff_t = temperature if T_factor else prof.T_nom_C
+    eff_v = vdd if V_factor else prof.V_nom
+    t_term = ((eff_t + 273.15) / (prof.T_nom_C + 273.15)) ** prof.m
+    if prof.model_variant == "legacy_ratio":
+        v_term = (eff_v / prof.V_nom) ** prof.alpha
+        return float(t_term / v_term)
+    v_th_eff = prof.V_th0 - prof.k_T * (eff_t - prof.T_nom_C)
+    v_term = (eff_v / prof.V_nom) * (((prof.V_nom - prof.V_th0) / (eff_v - v_th_eff)) ** prof.alpha)
+    return float(t_term * v_term)
+
+
+def _load_profile_quiet(name_or_path: Any) -> TechProfile:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        return load_tech_profile(name_or_path)
+
+
+def _build_all_puf_specs() -> List[Tuple[str, Callable[..., Simulation], bool]]:
+    """Return (label, factory(**env_kwargs), supports_val) for all 8 PUFs + LTFArray."""
+    ltf_weights = LTFArray.normal_weights(n=16, k=2, seed=7)
+    ltf_bias = np.array([0.5, -0.5])
+
+    return [
+        ("ArbiterPUF", lambda **kw: ArbiterPUF(n=16, seed=7, noisiness=0.0, **kw), True),
+        ("XORArbiterPUF", lambda **kw: XORArbiterPUF(n=16, k=2, seed=7, noisiness=0.0, **kw), True),
+        (
+            "FeedForwardArbiterPUF",
+            lambda **kw: FeedForwardArbiterPUF(n=16, ff=[(4, 10)], seed=7, noisiness=0.0, **kw),
+            True,
+        ),
+        (
+            "XORFeedForwardArbiterPUF",
+            lambda **kw: XORFeedForwardArbiterPUF(n=16, k=2, ff=[(4, 10)], seed=7, noisiness=0.0, **kw),
+            True,
+        ),
+        (
+            "LightweightSecurePUF",
+            lambda **kw: LightweightSecurePUF(n=16, k=2, seed=7, noisiness=0.0, **kw),
+            True,
+        ),
+        (
+            "RandomTransformationPUF",
+            lambda **kw: RandomTransformationPUF(n=16, k=2, seed=7, noisiness=0.0, **kw),
+            True,
+        ),
+        ("PermutationPUF", lambda **kw: PermutationPUF(n=16, k=2, seed=7, noisiness=0.0, **kw), True),
+        (
+            "InterposePUF",
+            lambda **kw: InterposePUF(n=16, k_down=2, k_up=1, seed=7, noisiness=0.0, **kw),
+            False,
+        ),
+        (
+            "LTFArray",
+            lambda **kw: LTFArray(
+                weight_array=ltf_weights,
+                transform="id",
+                bias=ltf_bias,
+                **kw,
+            ),
+            True,
+        ),
+    ]
+
+
+ALL_PUF_SPECS = _build_all_puf_specs()
+
+
+def _collect_env_targets(sim: Simulation) -> List[Simulation]:
+    targets: List[Simulation] = [sim]
+    if hasattr(sim, "simulations"):
+        for child in sim.simulations:
+            targets.extend(_collect_env_targets(child))
+    if hasattr(sim, "up"):
+        targets.extend(_collect_env_targets(sim.up))
+    if hasattr(sim, "down"):
+        targets.extend(_collect_env_targets(sim.down))
+    return targets
+
+
+def _snapshot_env_state(sim: Simulation) -> List[Dict[str, Any]]:
+    return [
+        {
+            "profile": getattr(target, "profile", None),
+            "_profile": getattr(target, "_profile", None),
+            "temperature": getattr(target, "temperature", None),
+            "vdd": getattr(target, "vdd", None),
+            "m": getattr(target, "m", None),
+            "alpha": getattr(target, "alpha", None),
+            "T_factor": getattr(target, "T_factor", None),
+            "V_factor": getattr(target, "V_factor", None),
+        }
+        for target in _collect_env_targets(sim)
+    ]
+
+
+# ---------------------------------------------------------------------------
+# 1. All Bundled Process-Node Profiles
+# ---------------------------------------------------------------------------
+
+
+def test_bundled_ptm_files_match_expected_inventory() -> None:
+    individual_ptm_files = list(TECH_PROFILES_DIR.glob("ptm_*.json"))
+    assert individual_ptm_files == []
+    available = set(list_tech_profiles())
+    assert set(ALL_BUNDLED_PROFILES).issubset(available)
+
+
+@pytest.mark.parametrize("profile_name", ALL_BUNDLED_PROFILES)
+def test_all_bundled_profiles_load_and_match_eq2(profile_name: str, tmp_path: Path) -> None:
+    prof = _load_profile_quiet(profile_name)
+    assert prof.name == profile_name
+    assert prof.scaling_factor(prof.T_nom_C, prof.V_nom) == pytest.approx(1.0)
+    assert prof.scaling_factor(prof.T_max_C, prof.vdd_min, Tfactor=False, Vfactor=False) == 1.0
+
+    # Also verify standalone JSON file loading roundtrips cleanly
+    if profile_name == "ptm_65nm_lp":
+        json_path = prof.to_json(tmp_path / f"{profile_name}.json")
+        assert _load_profile_quiet(json_path) == prof
+
+    corners = [
+        (prof.T_min_C, prof.vdd_min),
+        (prof.T_min_C, prof.vdd_max),
+        (prof.T_max_C, prof.vdd_min),
+        (prof.T_max_C, prof.vdd_max),
+        (prof.T_nom_C, prof.vdd_min),
+        (prof.T_max_C, prof.V_nom),
+    ]
+    for temp, vdd in corners:
+        assert prof.scaling_factor(temp, vdd, Tfactor=True, Vfactor=True) == pytest.approx(
+            _analytical_eq2(prof, temp, vdd, T_factor=True, V_factor=True)
+        )
+        assert prof.scaling_factor(temp, vdd, Tfactor=True, Vfactor=False) == pytest.approx(
+            _analytical_eq2(prof, temp, vdd, T_factor=True, V_factor=False)
+        )
+        assert prof.scaling_factor(temp, vdd, Tfactor=False, Vfactor=True) == pytest.approx(
+            _analytical_eq2(prof, temp, vdd, T_factor=False, V_factor=True)
+        )
+
+
+@pytest.mark.parametrize("profile_name", ALL_BUNDLED_PROFILES)
+def test_all_bundled_profiles_reject_out_of_range_tv(profile_name: str) -> None:
+    prof = _load_profile_quiet(profile_name)
+    with pytest.raises(ValueError):
+        prof.scaling_factor(prof.T_min_C - 1.0, prof.V_nom)
+    with pytest.raises(ValueError):
+        prof.scaling_factor(prof.T_max_C + 1.0, prof.V_nom)
+    with pytest.raises(ValueError):
+        prof.scaling_factor(prof.T_nom_C, prof.vdd_min - 0.05)
+    with pytest.raises(ValueError):
+        prof.scaling_factor(prof.T_nom_C, prof.vdd_max + 0.05)
+
+
+def test_profile_validation_rejects_unknown_nonfinite_and_subthreshold() -> None:
+    with pytest.raises(FileNotFoundError):
+        load_tech_profile("nonexistent_ptm_node_xyz")
+    with pytest.raises(FileNotFoundError):
+        load_tech_profile(Path("/tmp/definitely_missing_tech_profile_12345.json"))
+
+    prof = _load_profile_quiet("ptm_65nm_lp")
+    for bad_t in (float("nan"), float("inf"), float("-inf"), -273.15, -300.0):
+        with pytest.raises(ValueError):
+            prof.validate_operating_point(bad_t, prof.V_nom)
+    for bad_v in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            prof.validate_operating_point(prof.T_nom_C, bad_v)
+
+    subth_prof = TechProfile(
+        name="synthetic_subth",
+        source="synthetic",
+        architecture="bulk",
+        T_nom_C=25.0,
+        V_nom=1.0,
+        T_min_C=0.0,
+        T_max_C=140.0,
+        vdd_min=0.2,
+        vdd_max=1.3,
+        V_th0=0.45,
+        k_T=0.001,
+        m=1.5,
+        alpha=1.4,
+    )
+    with pytest.raises(ValueError):
+        subth_prof.scaling_factor(25.0, 0.45)
+    with pytest.raises(ValueError):
+        subth_prof.scaling_factor(25.0, 0.30)
+
+
+# ---------------------------------------------------------------------------
+# 2. Omitted T/V Nominal Defaulting
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("profile_name", ["ptm_65nm_lp", "ptm_16nm_hp"])
+def test_omitted_tv_defaults_to_profile_nominal_across_core_apis(profile_name: str) -> None:
+    prof = _load_profile_quiet(profile_name)
+    challenges = random_inputs(n=16, N=32, seed=101)
+    weights = LTFArray.normal_weights(n=16, k=2, seed=11)
+    bias = np.array([0.4, -0.3])
+
+    # PhysicalFactors with omitted T/V must default to profile nominal (crucial for 16nm V_nom=0.7)
+    pf = PhysicalFactors(profile=prof)
+    assert pf.temperature == prof.T_nom_C
+    assert pf.vdd == prof.V_nom
+    assert pf.process(True, True) == pytest.approx(1.0)
+
+    for factory in (
+        lambda **kw: ArbiterPUF(n=16, seed=11, noisiness=0.0, **kw),
+        lambda **kw: XORArbiterPUF(n=16, k=2, seed=11, noisiness=0.0, **kw),
+        lambda **kw: LTFArray(weight_array=weights, transform="id", bias=bias, **kw),
+    ):
+        # Both omitted -> (T_nom_C, V_nom), T_factor=True, V_factor=True, scaling==1.0
+        puf_nom = factory(profile=prof)
+        puf_van = factory()
+        assert puf_nom.temperature == prof.T_nom_C
+        assert puf_nom.vdd == prof.V_nom
+        assert puf_nom.T_factor is True
+        assert puf_nom.V_factor is True
+        assert np.allclose(puf_nom.val(challenges), puf_van.val(challenges))
+
+        # Only temperature given -> vdd defaults to prof.V_nom, both factors True
+        off_t = 100.0
+        puf_t_only = factory(profile=prof, temperature=off_t)
+        puf_t_exp = factory(profile=prof, temperature=off_t, vdd=prof.V_nom)
+        assert puf_t_only.temperature == off_t
+        assert puf_t_only.vdd == prof.V_nom
+        assert puf_t_only.T_factor is True
+        assert puf_t_only.V_factor is True
+        assert np.allclose(puf_t_only.val(challenges), puf_t_exp.val(challenges))
+
+        # Only vdd given -> temperature defaults to prof.T_nom_C, both factors True
+        off_v = prof.vdd_min
+        puf_v_only = factory(profile=prof, vdd=off_v)
+        puf_v_exp = factory(profile=prof, temperature=prof.T_nom_C, vdd=off_v)
+        assert puf_v_only.temperature == prof.T_nom_C
+        assert puf_v_only.vdd == off_v
+        assert puf_v_only.T_factor is True
+        assert puf_v_only.V_factor is True
+        assert np.allclose(puf_v_only.val(challenges), puf_v_exp.val(challenges))
+
+
+def test_omitted_tv_defaults_to_baseline_when_profile_is_none() -> None:
+    challenges = random_inputs(n=16, N=32, seed=202)
+    weights = LTFArray.normal_weights(n=16, k=2, seed=12)
+    bias = np.array([0.4, -0.3])
+
+    for factory in (
+        lambda **kw: ArbiterPUF(n=16, seed=12, noisiness=0.0, **kw),
+        lambda **kw: XORArbiterPUF(n=16, k=2, seed=12, noisiness=0.0, **kw),
+        lambda **kw: LTFArray(weight_array=weights, transform="id", bias=bias, **kw),
+    ):
+        puf_t = factory(temperature=85.0)
+        puf_t_exp = factory(temperature=85.0, vdd=1.0)
+        assert puf_t.profile is None
+        assert puf_t.temperature == 85.0
+        assert puf_t.vdd == 1.0
+        assert puf_t.T_factor is True
+        assert puf_t.V_factor is True
+        assert np.allclose(puf_t.val(challenges), puf_t_exp.val(challenges))
+
+        puf_v = factory(vdd=0.8)
+        puf_v_exp = factory(temperature=20.0, vdd=0.8)
+        assert puf_v.profile is None
+        assert puf_v.temperature == 20.0
+        assert puf_v.vdd == 0.8
+        assert puf_v.T_factor is True
+        assert puf_v.V_factor is True
+        assert np.allclose(puf_v.val(challenges), puf_v_exp.val(challenges))
+
+
+# ---------------------------------------------------------------------------
+# 3. Vanilla Mode Preservation
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name,factory,supports_val", ALL_PUF_SPECS, ids=[s[0] for s in ALL_PUF_SPECS])
+def test_vanilla_mode_preserves_original_pypuf_behavior(
+    name: str,
+    factory: Callable[..., Simulation],
+    supports_val: bool,
+) -> None:
+    challenges = random_inputs(n=16, N=64, seed=303)
+    puf_vanilla = factory()
+    puf_explicit_off = factory(T_factor=False, V_factor=False)
+
+    for target in _collect_env_targets(puf_vanilla):
+        assert target.T_factor is False
+        assert target.V_factor is False
+        assert target.profile is None
+        assert target.temperature is None
+        assert target.vdd is None
+
+    eval_vanilla = puf_vanilla.eval(challenges)
+    eval_off = puf_explicit_off.eval(challenges)
+    assert set(np.unique(eval_vanilla)).issubset({-1, 1})
+    assert np.array_equal(eval_vanilla, eval_off)
+
+    if supports_val:
+        assert np.allclose(puf_vanilla.val(challenges), puf_explicit_off.val(challenges))
+
+
+def test_vanilla_ltfarray_matches_exact_unscaled_dot_product_plus_bias() -> None:
+    rng = np.random.default_rng(99)
+    weights = rng.normal(size=(3, 16))
+    bias = np.array([0.25, -0.75, 1.1])
+    challenges = random_inputs(n=16, N=40, seed=304)
+
+    ltf = LTFArray(weight_array=weights, transform="id", bias=bias)
+    assert ltf.T_factor is False
+    assert ltf.V_factor is False
+    expected = np.prod(challenges @ weights.T + bias, axis=1)
+    assert np.allclose(ltf.val(challenges), expected)
+
+
+# ---------------------------------------------------------------------------
+# 4. All 8 PUF Classes + LTFArray + Simulation.r_eval + FeedForward Scaling
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name,factory,supports_val", ALL_PUF_SPECS, ids=[s[0] for s in ALL_PUF_SPECS])
+def test_all_pufs_process_aware_eval_and_r_eval_override_restoration(
+    name: str,
+    factory: Callable[..., Simulation],
+    supports_val: bool,
+) -> None:
+    challenges = random_inputs(n=16, N=30, seed=404)
+
+    puf = factory(profile="ptm_65nm_lp", temperature=100.0, vdd=0.88)
+    for target in _collect_env_targets(puf):
+        assert target.T_factor is True
+        assert target.V_factor is True
+        assert target.temperature == 100.0
+        assert target.vdd == 0.88
+        assert target.profile is not None
+        assert target.profile.name == "ptm_65nm_lp"
+
+    responses = puf.eval(challenges)
+    assert responses.shape == (30,)
+    assert set(np.unique(responses)).issubset({-1, 1})
+
+    before_state = _snapshot_env_state(puf)
+    r_responses = puf.r_eval(
+        r=3,
+        challenges=challenges,
+        profile="ptm_45nm_hp",
+        temperature=125.0,
+        vdd=0.75,
+    )
+    assert r_responses.shape == (30, 1, 3)
+    assert set(np.unique(r_responses)).issubset({-1, 1})
+    assert _snapshot_env_state(puf) == before_state
+
+    # Verify r_eval output matches a fresh instance built directly with the override parameters
+    puf_direct_override = factory(profile="ptm_45nm_hp", temperature=125.0, vdd=0.75)
+    expected_override_eval = puf_direct_override.eval(challenges)
+    for rep in range(3):
+        assert np.array_equal(r_responses[:, 0, rep], expected_override_eval)
+
+    # Verify restoration even when r_eval raises ValueError for an invalid operating point
+    with pytest.raises(ValueError):
+        puf.r_eval(
+            r=2,
+            challenges=challenges,
+            profile="ptm_45nm_hp",
+            temperature=200.0,
+            vdd=0.75,
+        )
+    assert _snapshot_env_state(puf) == before_state
+
+    # Verify r_eval overriding a vanilla instance restores back to vanilla afterwards
+    puf_vanilla = factory()
+    vanilla_before = _snapshot_env_state(puf_vanilla)
+    r_vanilla_override = puf_vanilla.r_eval(
+        r=2,
+        challenges=challenges,
+        profile="ptm_45nm_hp",
+        temperature=125.0,
+        vdd=0.75,
+    )
+    assert r_vanilla_override.shape == (30, 1, 2)
+    assert np.array_equal(r_vanilla_override[:, 0, 0], expected_override_eval)
+    assert _snapshot_env_state(puf_vanilla) == vanilla_before
+
+
+def test_xor_arbiter_chain_preserves_process_profile_and_scaling() -> None:
+    prof = _load_profile_quiet("ptm_65nm_lp")
+    xor_puf = XORArbiterPUF(
+        n=16,
+        k=3,
+        seed=55,
+        noisiness=0.0,
+        profile=prof,
+        temperature=110.0,
+        vdd=0.82,
+    )
+    challenges = random_inputs(n=16, N=24, seed=505)
+    for idx in range(3):
+        chain_sim = xor_puf.chain(idx)
+        assert chain_sim.profile == prof
+        assert math.isclose(chain_sim.m, prof.m)
+        assert math.isclose(chain_sim.alpha, prof.alpha)
+        assert chain_sim.temperature == 110.0
+        assert chain_sim.vdd == 0.82
+        assert chain_sim.T_factor is True
+        assert chain_sim.V_factor is True
+
+    prod_chains = np.prod([xor_puf.chain(i).eval(challenges) for i in range(3)], axis=0)
+    assert np.array_equal(xor_puf.eval(challenges), prod_chains)
+
+
+def test_feedforward_arbiter_puf_propagates_profile_scaling_via_val_and_noisy_eval() -> None:
+    prof = _load_profile_quiet("ptm_65nm_lp")
+    challenges = random_inputs(n=16, N=40, seed=606)
+    off_t, off_v = 125.0, 0.77
+    expected_scale = prof.scaling_factor(off_t, off_v)
+    assert expected_scale > 1.2
+
+    # 1. Exact scaling check via val() (without passing unsupported bias parameter)
+    ff_nom = FeedForwardArbiterPUF(n=16, ff=[(4, 10)], seed=17, noisiness=0.0, profile=prof)
+    ff_off = FeedForwardArbiterPUF(
+        n=16,
+        ff=[(4, 10)],
+        seed=17,
+        noisiness=0.0,
+        profile=prof,
+        temperature=off_t,
+        vdd=off_v,
+    )
+    val_nom = ff_nom.val(challenges)
+    val_off = ff_off.val(challenges)
+    # Scaling factor > 0 preserves sign at the arbiter point, so val scales exactly by S(T, V)
+    assert np.allclose(val_off, val_nom * expected_scale)
+
+    # 2. Degenerated ff=[] matches LTFArray with the same profile & weights
+    ff_degen = FeedForwardArbiterPUF(
+        n=16,
+        ff=[],
+        seed=17,
+        noisiness=0.0,
+        profile=prof,
+        temperature=off_t,
+        vdd=off_v,
+    )
+    ltf_equiv = LTFArray(
+        weight_array=LTFArray.normal_weights(
+            n=16,
+            k=1,
+            seed=LTFArray.seed("FeedForwardArbiterPUF 17 weights"),
+        ),
+        transform=XORArbiterPUF.transform_atf,
+        profile=prof,
+        temperature=off_t,
+        vdd=off_v,
+    )
+    assert np.allclose(ff_degen.val(challenges), ltf_equiv.val(challenges))
+
+    # 3. Noisy eval() check: S > 1 increases delay signal relative to unscaled sigma_noise,
+    # while S < 1 decreases it (verifying partial_puf receives profile scaling)
+    noisy_challenges = random_inputs(n=16, N=300, seed=607)
+    ff_noisy_low_s = FeedForwardArbiterPUF(
+        n=16, ff=[(4, 10)], seed=17, noisiness=0.25, profile=prof, temperature=0.0, vdd=1.43
+    )
+    ff_noisy_high_s = FeedForwardArbiterPUF(
+        n=16, ff=[(4, 10)], seed=17, noisiness=0.25, profile=prof, temperature=140.0, vdd=0.77
+    )
+    r_low = ff_noisy_low_s.r_eval(r=9, challenges=noisy_challenges)
+    r_high = ff_noisy_high_s.r_eval(r=9, challenges=noisy_challenges)
+    agreement_low = np.mean(np.abs(np.mean(r_low, axis=-1)))
+    agreement_high = np.mean(np.abs(np.mean(r_high, axis=-1)))
+    assert agreement_high > agreement_low
+
+
+# ---------------------------------------------------------------------------
+# 5. Deterministic GRR V-Shape Verification
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "puf_factory",
+    [
+        lambda **kw: ArbiterPUF(n=64, seed=2, noisiness=0.0, **kw),
+        lambda **kw: XORArbiterPUF(n=64, k=4, seed=1, noisiness=0.0, **kw),
+    ],
+    ids=["ArbiterPUF_n64_seed2", "XORArbiterPUF_n64_k4_seed1"],
+)
+def test_deterministic_grr_vshape_peaks_at_nominal_and_drops_on_both_sides(
+    puf_factory: Callable[..., Simulation],
+) -> None:
+    prof = _load_profile_quiet("ptm_65nm_lp")
+    challenges = random_inputs(n=64, N=5000, seed=42)
+
+    puf_nom = puf_factory(profile=prof, temperature=prof.T_nom_C, vdd=prof.V_nom)
+    ref_crps = ChallengeResponseSet(challenges, puf_nom.eval(challenges))
+
+    def grr_at(temp: float, vdd: float) -> float:
+        puf_pt = puf_factory(profile=prof, temperature=temp, vdd=vdd)
+        return float(reliability_at_point(puf_pt, ref_crps)[0])
+
+    grr_nom = grr_at(prof.T_nom_C, prof.V_nom)
+    assert grr_nom == 1.0
+
+    # Temperature sweep at V_nom: cold (0°C) < nominal (25°C) > hot (140°C)
+    grr_cold = grr_at(0.0, prof.V_nom)
+    grr_hot = grr_at(140.0, prof.V_nom)
+    assert 0.5 < grr_cold < 1.0
+    assert 0.5 < grr_hot < 1.0
+
+    # Voltage sweep at T_nom_C: undervolt (0.77V) < nominal (1.1V) > overvolt (1.43V)
+    grr_low_v = grr_at(prof.T_nom_C, 0.77)
+    grr_high_v = grr_at(prof.T_nom_C, 1.43)
+    assert 0.5 < grr_low_v < 1.0
+    assert 0.5 < grr_high_v < 1.0
+
+
+# ---------------------------------------------------------------------------
+# 6. Process-Aware BistableRingPUF & XORBistableRingPUF
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cls,k", [(BistableRingPUF, 1), (XORBistableRingPUF, 4)])
+def test_bistable_vanilla_and_process_aware_modes(cls: Any, k: int) -> None:
+    n = 16
+    rng = np.random.default_rng(777)
+    raw_weights = rng.normal(size=(n + 1,) if k == 1 else (k, n + 1))
+    challenges = random_inputs(n=n, N=128, seed=778)
+
+    # Vanilla mode: no profile, no T/V -> T_factor=False, V_factor=False, scaling_factor=1.0
+    puf_vanilla = cls(n=n, weights=raw_weights) if k == 1 else cls(n=n, k=k, weights=raw_weights)
+    assert puf_vanilla.T_factor is False
+    assert puf_vanilla.V_factor is False
+    assert puf_vanilla.temperature is None
+    assert puf_vanilla.vdd is None
+
+    # Process-aware mode with only temperature given -> vdd defaults to V_nom, both factors True
+    prof = _load_profile_quiet("ptm_65nm_lp")
+    kwargs = dict(profile=prof, temperature=120.0)
+    puf_proc = cls(n=n, weights=raw_weights, **kwargs) if k == 1 else cls(n=n, k=k, weights=raw_weights, **kwargs)
+    assert puf_proc.T_factor is True
+    assert puf_proc.V_factor is True
+    assert puf_proc.temperature == pytest.approx(120.0)
+    assert puf_proc.vdd == pytest.approx(prof.V_nom)
+
+    # Verify val() matches manual Eq. (2) scaling on weights[:, :-1] with unscaled bias
+    s_factor = prof.scaling_factor(120.0, prof.V_nom, Tfactor=True, Vfactor=True)
+    w_2d = raw_weights.reshape((1, -1)) if k == 1 else raw_weights
+    expected_ltf = np.einsum("ji,ni->nj", w_2d[:, :-1] * s_factor, challenges) + w_2d[:, -1]
+    expected_val = np.prod(expected_ltf, axis=1)
+    assert np.allclose(puf_proc.val(challenges), expected_val)
+
+    # Verify eval() returns {-1, +1}
+    resp = puf_proc.eval(challenges)
+    assert set(np.unique(resp)).issubset({-1, 1})
+
+    # Verify r_eval() temporary override and state restoration
+    r_out = puf_vanilla.r_eval(r=2, challenges=challenges, profile=prof, vdd=0.8)
+    assert r_out.shape == (len(challenges), 1, 2)
+    assert np.array_equal(r_out[:, 0, 0], r_out[:, 0, 1])
+    assert puf_vanilla.T_factor is False
+    assert puf_vanilla.V_factor is False
+    assert puf_vanilla._profile is None
+
+
+@pytest.mark.parametrize("cls,k", [(BistableRingPUF, 1), (XORBistableRingPUF, 4)])
+def test_bistable_grr_vshape_with_nonzero_bias(cls: Any, k: int) -> None:
+    prof = _load_profile_quiet("ptm_65nm_lp")
+    n = 64
+    rng = np.random.default_rng(1234)
+    raw_weights = rng.normal(size=(n + 1,) if k == 1 else (k, n + 1))
+    challenges = random_inputs(n=n, N=5000, seed=42)
+
+    kwargs_nom = dict(profile=prof, temperature=prof.T_nom_C, vdd=prof.V_nom)
+    puf = cls(n=n, weights=raw_weights, **kwargs_nom) if k == 1 else cls(n=n, k=k, weights=raw_weights, **kwargs_nom)
+    ref_crps = ChallengeResponseSet(challenges, puf.eval(challenges))
+
+    def grr_at(temp: float, vdd: float) -> float:
+        with puf._temporary_env(temperature=temp, vdd=vdd):
+            return float(reliability_at_point(puf, ref_crps)[0])
+
+    assert grr_at(prof.T_nom_C, prof.V_nom) == 1.0
+    assert 0.5 < grr_at(0.0, prof.V_nom) < 1.0
+    assert 0.5 < grr_at(140.0, prof.V_nom) < 1.0
+    assert 0.5 < grr_at(prof.T_nom_C, 0.77) < 1.0
+    assert 0.5 < grr_at(prof.T_nom_C, 1.43) < 1.0

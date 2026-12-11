@@ -1,16 +1,107 @@
-#additional imports
-from .temp_voltage import PhysicalFactors
-
-"""
-Simulations of Physically Unclonable Functions (PUFs).
-"""
-from typing import Optional, List
-from typing import Union, Callable
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Iterator, List, NamedTuple, Optional, Union, Callable
 
 from numpy import prod, sign, sqrt, append, empty, ceil, \
     ones, zeros, reshape, einsum, int8, \
     concatenate, ndarray, transpose, broadcast_to, array
 from numpy.random import default_rng
+
+from .tech_profile import TechProfile, load_tech_profile
+from .temp_voltage import PhysicalFactors
+
+"""
+Simulations of Physically Unclonable Functions (PUFs).
+"""
+
+_MISSING = object()
+_ENV_ATTRS = ('_profile', 'profile', 'temperature', 'vdd', 'm', 'alpha', 'T_factor', 'V_factor')
+
+
+class _ResolvedEnvConfig(NamedTuple):
+    profile: Optional[TechProfile]
+    temperature: Optional[float]
+    vdd: Optional[float]
+    m: float
+    alpha: float
+    T_factor: bool
+    V_factor: bool
+
+
+def _resolve_env_config(
+    profile: Optional[Union[str, Path, TechProfile]] = None,
+    temperature: Optional[float] = None,
+    vdd: Optional[float] = None,
+    m: float = 1.5,
+    alpha: float = 1.2,
+    T_factor: Optional[bool] = None,
+    V_factor: Optional[bool] = None,
+) -> _ResolvedEnvConfig:
+    """Resolve process-aware or vanilla environmental simulation parameters."""
+    if profile is None:
+        prof: Optional[TechProfile] = None
+    elif isinstance(profile, TechProfile):
+        prof = profile
+    else:
+        prof = load_tech_profile(profile)
+
+    env_requested = (
+        (prof is not None)
+        or (temperature is not None)
+        or (vdd is not None)
+        or bool(T_factor)
+        or bool(V_factor)
+    )
+
+    if not env_requested:
+        return _ResolvedEnvConfig(
+            profile=None,
+            temperature=None,
+            vdd=None,
+            m=m,
+            alpha=alpha,
+            T_factor=False,
+            V_factor=False,
+        )
+
+    eff_T_factor = True if T_factor is None else bool(T_factor)
+    eff_V_factor = True if V_factor is None else bool(V_factor)
+
+    if prof is not None:
+        eff_temperature = prof.T_nom_C if temperature is None else float(temperature)
+        eff_vdd = prof.V_nom if vdd is None else float(vdd)
+        eff_m = prof.m
+        eff_alpha = prof.alpha
+        prof.validate_operating_point(eff_temperature, eff_vdd)
+        return _ResolvedEnvConfig(
+            profile=prof,
+            temperature=eff_temperature,
+            vdd=eff_vdd,
+            m=eff_m,
+            alpha=eff_alpha,
+            T_factor=eff_T_factor,
+            V_factor=eff_V_factor,
+        )
+
+    eff_temperature = 20.0 if temperature is None else float(temperature)
+    eff_vdd = 1.0 if vdd is None else float(vdd)
+    PhysicalFactors(
+        temperature=eff_temperature,
+        vdd=eff_vdd,
+        m=m,
+        alpha=alpha,
+        Tfactor=eff_T_factor,
+        Vfactor=eff_V_factor,
+    )
+    return _ResolvedEnvConfig(
+        profile=None,
+        temperature=eff_temperature,
+        vdd=eff_vdd,
+        m=m,
+        alpha=alpha,
+        T_factor=eff_T_factor,
+        V_factor=eff_V_factor,
+    )
 
 class Simulation:
     """
@@ -41,15 +132,120 @@ class Simulation:
         """
         raise NotImplementedError()
 
-    def r_eval(self, r: int, challenges: ndarray, temperature: float = None, vdd: float = None,
-               T_factor: Optional[bool] = None, V_factor: Optional[bool] = None) -> ndarray:
+    def _env_targets(self) -> List["Simulation"]:
+        """Return all simulation objects affected by temporary environmental overrides."""
+        return [self]
+
+    @contextmanager
+    def _temporary_env(
+        self,
+        temperature: Optional[float] = None,
+        vdd: Optional[float] = None,
+        T_factor: Optional[bool] = None,
+        V_factor: Optional[bool] = None,
+        profile: Optional[Union[str, Path, TechProfile]] = None,
+    ) -> Iterator[None]:
+        """Temporarily override environmental attributes on target simulations and restore on exit."""
+        if all(x is None for x in (temperature, vdd, T_factor, V_factor, profile)):
+            yield
+            return
+
+        targets = self._env_targets()
+        saved = [
+            (target, {attr: getattr(target, attr, _MISSING) for attr in _ENV_ATTRS})
+            for target in targets
+        ]
+
+        try:
+            if profile is not None:
+                new_prof = (
+                    profile
+                    if isinstance(profile, TechProfile)
+                    else load_tech_profile(profile)
+                )
+            else:
+                new_prof = None
+
+            for target in targets:
+                if new_prof is not None:
+                    target_prof: Optional[TechProfile] = new_prof
+                    target_t = new_prof.T_nom_C if temperature is None else float(temperature)
+                    target_v = new_prof.V_nom if vdd is None else float(vdd)
+                    target_m = new_prof.m
+                    target_alpha = new_prof.alpha
+                    new_prof.validate_operating_point(target_t, target_v)
+                else:
+                    existing_prof = getattr(target, '_profile', None)
+                    target_prof = existing_prof
+                    if temperature is not None:
+                        target_t = float(temperature)
+                    else:
+                        existing_t = getattr(target, 'temperature', None)
+                        if existing_t is not None:
+                            target_t = float(existing_t)
+                        else:
+                            target_t = existing_prof.T_nom_C if existing_prof is not None else 20.0
+
+                    if vdd is not None:
+                        target_v = float(vdd)
+                    else:
+                        existing_v = getattr(target, 'vdd', None)
+                        if existing_v is not None:
+                            target_v = float(existing_v)
+                        else:
+                            target_v = existing_prof.V_nom if existing_prof is not None else 1.0
+
+                    target_m = getattr(target, 'm', 1.5)
+                    target_alpha = getattr(target, 'alpha', 1.2)
+                    if target_prof is not None:
+                        target_prof.validate_operating_point(target_t, target_v)
+                    else:
+                        PhysicalFactors(
+                            temperature=target_t,
+                            vdd=target_v,
+                            m=target_m,
+                            alpha=target_alpha,
+                        )
+
+                target_T_factor = True if T_factor is None else bool(T_factor)
+                target_V_factor = True if V_factor is None else bool(V_factor)
+
+                target._profile = target_prof
+                target.profile = target_prof
+                target.temperature = target_t
+                target.vdd = target_v
+                target.m = target_m
+                target.alpha = target_alpha
+                target.T_factor = target_T_factor
+                target.V_factor = target_V_factor
+
+            yield
+        finally:
+            for target, orig in reversed(saved):
+                for attr, val in orig.items():
+                    if val is _MISSING:
+                        if hasattr(target, attr):
+                            delattr(target, attr)
+                    else:
+                        setattr(target, attr, val)
+
+    def r_eval(
+        self,
+        r: int,
+        challenges: ndarray,
+        temperature: Optional[float] = None,
+        vdd: Optional[float] = None,
+        T_factor: Optional[bool] = None,
+        V_factor: Optional[bool] = None,
+        profile: Optional[Union[str, Path, TechProfile]] = None,
+    ) -> ndarray:
         """
         Evaluates the Simulation ``r`` times on the list of :math:`N` ``challenges`` given and returns an array
-        of shape (``r``, :math:`N`, ``self.response_length``) of all responses.
+        of shape (``N``, ``self.response_length``, ``r``) of all responses.
 
-        Optional parameters ``temperature``, ``vdd``, ``T_factor`` and ``V_factor`` may be provided to temporarily
-        override the simulation's environmental settings for the duration of this call. The original attributes are
-        restored afterwards.
+        Optional parameters ``temperature``, ``vdd``, ``T_factor``, ``V_factor``, and ``profile`` may be provided to
+        temporarily override the simulation's environmental settings for the duration of this call. The original
+        attributes are restored afterwards.
 
         >>> from pypuf.simulation import XORArbiterPUF
         >>> from pypuf.io import random_inputs
@@ -68,33 +264,18 @@ class Simulation:
             array([[-0.2],
                    [ 1. ]])
         """
-        # Optionally override environmental parameters for the duration of this call
-        old_vals = {}
-        if any(x is not None for x in (temperature, vdd, T_factor, V_factor)):
-            old_vals['temperature'] = getattr(self, 'temperature', None)
-            old_vals['vdd'] = getattr(self, 'vdd', None)
-            old_vals['T_factor'] = getattr(self, 'T_factor', None)
-            old_vals['V_factor'] = getattr(self, 'V_factor', None)
-            if temperature is not None:
-                setattr(self, 'temperature', temperature)
-            if vdd is not None:
-                setattr(self, 'vdd', vdd)
-            if T_factor is not None:
-                setattr(self, 'T_factor', T_factor)
-            if V_factor is not None:
-                setattr(self, 'V_factor', V_factor)
-
-        try:
+        with self._temporary_env(
+            temperature=temperature,
+            vdd=vdd,
+            T_factor=T_factor,
+            V_factor=V_factor,
+            profile=profile,
+        ):
             N = challenges.shape[0]
             responses = empty(shape=(N, self.response_length, r))
             for i in range(r):
                 responses[:, :, i] = self.eval(challenges).reshape(N, self.response_length)
             return responses
-        finally:
-            # restore original environment attributes if they were changed
-            if old_vals:
-                for k, v in old_vals.items():
-                    setattr(self, k, v)
 
     @staticmethod
     def seed(description: str) -> int:
@@ -320,10 +501,23 @@ class LTFArray(Simulation):
         """
         return default_rng(seed).normal(loc=mu, scale=sigma, size=(k, n))
 
-    def __init__(self, weight_array: ndarray, transform: Union[str, Callable], temperature: float= None, vdd: float=None, m: float = 1.5, alpha: float = 1.2, T_factor: bool =None, V_factor: bool=None, combiner: Union[str, Callable] = 'xor',
-                 bias: ndarray = None, scale_bias: bool = False) -> None:
+    def __init__(
+        self,
+        weight_array: ndarray,
+        transform: Union[str, Callable],
+        temperature: Optional[float] = None,
+        vdd: Optional[float] = None,
+        m: float = 1.5,
+        alpha: float = 1.2,
+        T_factor: Optional[bool] = None,
+        V_factor: Optional[bool] = None,
+        combiner: Union[str, Callable] = 'xor',
+        bias: ndarray = None,
+        scale_bias: bool = False,
+        profile: Optional[Union[str, Path, TechProfile]] = None,
+    ) -> None:
         """
-        Initializes the LTFArray with weights, transform, combiner, bias, temperature, vdd, T_factor, and V_factor.
+        Initializes the LTFArray with weights, transform, combiner, bias, temperature, vdd, T_factor, V_factor, and profile.
         :param weight_array: ndarray of shape (k, n)
         :param transform: input transformation (callable or str)
         :param combiner: combiner function (callable or str)
@@ -334,22 +528,28 @@ class LTFArray(Simulation):
         :param alpha: velocity saturation index
         :param T_factor: whether to apply temperature factor (bool)
         :param V_factor: whether to apply voltage factor (bool)
+        :param profile: optional technology profile name, path, or TechProfile instance
         """
-
-        # Set T_factor and V_factor only if not provided
-        if T_factor is None:
-            T_factor = False
-        if V_factor is None:
-            V_factor = False
+        resolved = _resolve_env_config(
+            profile=profile,
+            temperature=temperature,
+            vdd=vdd,
+            m=m,
+            alpha=alpha,
+            T_factor=T_factor,
+            V_factor=V_factor,
+        )
 
         # Store parameters
         self.weight_array = weight_array
-        self.temperature = temperature
-        self.vdd = vdd
-        self.m = m
-        self.alpha = alpha
-        self.T_factor = T_factor
-        self.V_factor = V_factor
+        self._profile = resolved.profile
+        self.profile = resolved.profile
+        self.temperature = resolved.temperature
+        self.vdd = resolved.vdd
+        self.m = resolved.m
+        self.alpha = resolved.alpha
+        self.T_factor = resolved.T_factor
+        self.V_factor = resolved.V_factor
         # Whether to apply the same physical scaling to the bias term
         self.scale_bias = bool(scale_bias)
 
@@ -479,12 +679,29 @@ class LTFArray(Simulation):
             f'Sub-challenges shape {sub_challenges.shape} does not match expected (N, {k}, {n}).'
 
         # 1. Calculate the environmental scaling factor dynamically
-        if not (self.T_factor or self.V_factor) or (self.temperature is None and self.vdd is None):
+        prof = getattr(self, '_profile', None)
+        if not (self.T_factor or self.V_factor):
+            scaling_factor = 1.0
+        elif prof is not None:
+            eff_t = prof.T_nom_C if self.temperature is None else self.temperature
+            eff_v = prof.V_nom if self.vdd is None else self.vdd
+            scaling_factor = prof.scaling_factor(
+                eff_t,
+                eff_v,
+                Tfactor=self.T_factor,
+                Vfactor=self.V_factor,
+            )
+        elif self.temperature is None and self.vdd is None:
             scaling_factor = 1.0
         else:
-            temp = 20 if self.temperature is None else self.temperature
-            vdd = 1.35 if self.vdd is None else self.vdd
-            physical_factors = PhysicalFactors(temperature=temp, vdd=vdd, m=self.m, alpha=self.alpha)
+            eff_t = 20.0 if self.temperature is None else self.temperature
+            eff_v = 1.0 if self.vdd is None else self.vdd
+            physical_factors = PhysicalFactors(
+                temperature=eff_t,
+                vdd=eff_v,
+                m=self.m,
+                alpha=self.alpha,
+            )
             scaling_factor = physical_factors.process(Tfactor=self.T_factor, Vfactor=self.V_factor)
 
         # 2. Apply the scaling factor to the main delay weights (all columns except the last one)
@@ -517,10 +734,23 @@ class NoisyLTFArray(LTFArray):
         """
         return sqrt(n) * sigma_weight * noisiness
 
-    def __init__(self, weight_array, bias=None, transform=None, combiner='xor',
-                 sigma_noise=0, seed=None,
-                 temperature: float = 20, vdd: float = 1.35, m: float = 1.5, alpha: float = 1.2, T_factor: bool = None, V_factor: bool = None,
-                 scale_bias: bool = False):
+    def __init__(
+        self,
+        weight_array,
+        bias=None,
+        transform=None,
+        combiner='xor',
+        sigma_noise=0,
+        seed=None,
+        temperature: Optional[float] = None,
+        vdd: Optional[float] = None,
+        m: float = 1.5,
+        alpha: float = 1.2,
+        T_factor: Optional[bool] = None,
+        V_factor: Optional[bool] = None,
+        scale_bias: bool = False,
+        profile: Optional[Union[str, Path, TechProfile]] = None,
+    ):
         super().__init__(
             weight_array=weight_array,
             bias=bias,
@@ -533,6 +763,7 @@ class NoisyLTFArray(LTFArray):
             T_factor=T_factor,
             V_factor=V_factor,
             scale_bias=scale_bias,
+            profile=profile,
         )
         self.sigma_noise = sigma_noise
         self._seed = seed
@@ -557,6 +788,12 @@ class XORPUF(Simulation):
     def __init__(self, simulations: List[Simulation]) -> None:
         super().__init__()
         self.simulations = simulations
+
+    def _env_targets(self) -> List[Simulation]:
+        targets: List[Simulation] = [self]
+        for sim in self.simulations:
+            targets.extend(sim._env_targets())
+        return targets
 
     @property
     def challenge_length(self) -> int:

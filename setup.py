@@ -6,6 +6,8 @@ setup(
     name='pypuf',
     version='3.2.1',
     packages=setuptools.find_packages(),
+    package_data={'pypuf.simulation': ['tech_profiles/*.json']},
+    include_package_data=True,
     long_description=open('README.md').read(),
     long_description_content_type="text/markdown",
     url="https://github.com/nils-wisiol/pypuf",

@@ -1,0 +1,690 @@
+{
+  "isvlsi2026": {
+    "name": "isvlsi2026",
+    "source": "ISVLSI 2026 baseline (pypuf_TandV)",
+    "architecture": "analytical_baseline",
+    "model_variant": "legacy_ratio",
+    "T_nom_C": 20.0,
+    "V_nom": 1.0,
+    "T_min_C": 0.0,
+    "T_max_C": 150.0,
+    "vdd_min": 0.5,
+    "vdd_max": 5.0,
+    "V_th0": 0.0,
+    "k_T": 0.0,
+    "m": 1.5,
+    "alpha": 1.2,
+    "rmse_pct": 0.0,
+    "max_rel_err_pct": 0.0,
+    "grid": null
+  },
+  "ptm_16nm_hp": {
+    "name": "ptm_16nm_hp",
+    "source": "16nm_HP.pm",
+    "architecture": "bulk_hp",
+    "T_nom_C": 25.0,
+    "V_nom": 0.7,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.56,
+    "vdd_max": 0.91,
+    "V_th0": 0.2632036191609888,
+    "k_T": 0.0001770432213123549,
+    "m": 2.3627487099580056,
+    "alpha": 2.0583690193938526,
+    "rmse_pct": 3.998809217156605,
+    "max_rel_err_pct": 12.411590588411395,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.56,
+        0.63,
+        0.7,
+        0.77,
+        0.84,
+        0.91
+      ]
+    }
+  },
+  "ptm_16nm_lp": {
+    "name": "ptm_16nm_lp",
+    "source": "16nm_LP.pm",
+    "architecture": "bulk_lp",
+    "T_nom_C": 25.0,
+    "V_nom": 0.9,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.9,
+    "vdd_max": 1.17,
+    "V_th0": 0.5778664458254114,
+    "k_T": -1.848940430558318e-06,
+    "m": 2.49999999999954,
+    "alpha": 1.6687103154462355,
+    "rmse_pct": 9.82193265715022,
+    "max_rel_err_pct": 16.786740270614295,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.9,
+        0.99,
+        1.08,
+        1.17
+      ]
+    }
+  },
+  "ptm_22nm_hp": {
+    "name": "ptm_22nm_hp",
+    "source": "22nm_HP.pm",
+    "architecture": "bulk_hp",
+    "T_nom_C": 25.0,
+    "V_nom": 0.8,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.64,
+    "vdd_max": 1.04,
+    "V_th0": 0.3211947626468077,
+    "k_T": 0.0001305134842237451,
+    "m": 2.186369837014817,
+    "alpha": 1.8333041582408647,
+    "rmse_pct": 3.411765508590102,
+    "max_rel_err_pct": 10.664479786902094,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.64,
+        0.72,
+        0.8,
+        0.88,
+        0.96,
+        1.04
+      ]
+    }
+  },
+  "ptm_22nm_lp": {
+    "name": "ptm_22nm_lp",
+    "source": "22nm_LP.pm",
+    "architecture": "bulk_lp",
+    "T_nom_C": 25.0,
+    "V_nom": 0.95,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.95,
+    "vdd_max": 1.235,
+    "V_th0": 0.6297297151560762,
+    "k_T": -7.0850165920994476e-06,
+    "m": 2.4999999999999702,
+    "alpha": 1.390773093386396,
+    "rmse_pct": 5.611707644192,
+    "max_rel_err_pct": 9.749492026024512,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.95,
+        1.045,
+        1.14,
+        1.235
+      ]
+    }
+  },
+  "ptm_32nm_hp": {
+    "name": "ptm_32nm_hp",
+    "source": "32nm_HP.pm",
+    "architecture": "bulk_hp",
+    "T_nom_C": 25.0,
+    "V_nom": 0.9,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.63,
+    "vdd_max": 1.17,
+    "V_th0": 0.3657038617123242,
+    "k_T": 8.861374864772198e-05,
+    "m": 2.081318082838159,
+    "alpha": 1.7181203529185747,
+    "rmse_pct": 4.422625919790939,
+    "max_rel_err_pct": 13.112553905872652,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.63,
+        0.72,
+        0.81,
+        0.9,
+        0.99,
+        1.08,
+        1.17
+      ]
+    }
+  },
+  "ptm_32nm_lp": {
+    "name": "ptm_32nm_lp",
+    "source": "32nm_LP.pm",
+    "architecture": "bulk_lp",
+    "T_nom_C": 25.0,
+    "V_nom": 1.0,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.8,
+    "vdd_max": 1.3,
+    "V_th0": 0.6196322595356386,
+    "k_T": 6.486972498002997e-05,
+    "m": 2.4999999999999996,
+    "alpha": 1.3100912125340576,
+    "rmse_pct": 3.1492505844136356,
+    "max_rel_err_pct": 5.845608180369083,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.8,
+        0.9,
+        1.0,
+        1.1,
+        1.2,
+        1.3
+      ]
+    }
+  },
+  "ptm_45nm_hp": {
+    "name": "ptm_45nm_hp",
+    "source": "45nm_HP.pm",
+    "architecture": "bulk_hp",
+    "T_nom_C": 25.0,
+    "V_nom": 1.0,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.7,
+    "vdd_max": 1.3,
+    "V_th0": 0.3982330636122176,
+    "k_T": 9.181623806323734e-05,
+    "m": 1.9463873416393382,
+    "alpha": 1.4884219627303068,
+    "rmse_pct": 2.9934778068815184,
+    "max_rel_err_pct": 9.734147787956921,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.7,
+        0.8,
+        0.9,
+        1.0,
+        1.1,
+        1.2,
+        1.3
+      ]
+    }
+  },
+  "ptm_45nm_lp": {
+    "name": "ptm_45nm_lp",
+    "source": "45nm_LP.pm",
+    "architecture": "bulk_lp",
+    "T_nom_C": 25.0,
+    "V_nom": 1.1,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.77,
+    "vdd_max": 1.43,
+    "V_th0": 0.648435417238973,
+    "k_T": 9.405726681424695e-05,
+    "m": 2.4332011376147196,
+    "alpha": 1.1623790656814077,
+    "rmse_pct": 2.065938883638201,
+    "max_rel_err_pct": 6.678901222130558,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.77,
+        0.88,
+        0.99,
+        1.1,
+        1.21,
+        1.32,
+        1.43
+      ]
+    }
+  },
+  "ptm_65nm_lp": {
+    "name": "ptm_65nm_lp",
+    "source": "65nm_bulk.pm",
+    "architecture": "bulk_lp",
+    "T_nom_C": 25.0,
+    "V_nom": 1.1,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.77,
+    "vdd_max": 1.43,
+    "V_th0": 0.35165530318891436,
+    "k_T": 0.00038068931629347164,
+    "m": 2.027300864856927,
+    "alpha": 1.393375626283933,
+    "rmse_pct": 2.3198253088477525,
+    "max_rel_err_pct": 7.90479126223788,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.77,
+        0.88,
+        0.99,
+        1.1,
+        1.21,
+        1.32,
+        1.43
+      ]
+    }
+  },
+  "ptm_180nm_bulk": {
+    "name": "ptm_180nm_bulk",
+    "source": "180nm_bulk.pm",
+    "architecture": "bulk_cmos",
+    "T_nom_C": 25.0,
+    "V_nom": 1.8,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 1.26,
+    "vdd_max": 2.34,
+    "V_th0": 0.4547366050007308,
+    "k_T": 0.0006484667323264886,
+    "m": 1.0478235388952388,
+    "alpha": 1.3077035795868264,
+    "rmse_pct": 1.202879125771112,
+    "max_rel_err_pct": 3.458267191642897,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        1.26,
+        1.44,
+        1.62,
+        1.8,
+        1.98,
+        2.16,
+        2.34
+      ]
+    }
+  },
+  "ptm_130nm_bulk": {
+    "name": "ptm_130nm_bulk",
+    "source": "130nm_bulk.pm",
+    "architecture": "bulk_cmos",
+    "T_nom_C": 25.0,
+    "V_nom": 1.3,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.91,
+    "vdd_max": 1.69,
+    "V_th0": 0.3746067461229668,
+    "k_T": 0.0005406349956792084,
+    "m": 2.0404485977530133,
+    "alpha": 1.2204619412637747,
+    "rmse_pct": 1.7302807216585452,
+    "max_rel_err_pct": 5.566695700274389,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.91,
+        1.04,
+        1.17,
+        1.3,
+        1.43,
+        1.56,
+        1.69
+      ]
+    }
+  },
+  "ptm_90nm_bulk": {
+    "name": "ptm_90nm_bulk",
+    "source": "90nm_bulk.pm",
+    "architecture": "bulk_cmos",
+    "T_nom_C": 25.0,
+    "V_nom": 1.2,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.84,
+    "vdd_max": 1.56,
+    "V_th0": 0.3589782060279067,
+    "k_T": 0.00045789818193159266,
+    "m": 2.0175982537046746,
+    "alpha": 1.294644546082887,
+    "rmse_pct": 1.9811122832208792,
+    "max_rel_err_pct": 6.6275448116731,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.84,
+        0.96,
+        1.08,
+        1.2,
+        1.32,
+        1.44,
+        1.56
+      ]
+    }
+  },
+  "ptm_45nm_bulk": {
+    "name": "ptm_45nm_bulk",
+    "source": "45nm_bulk.pm",
+    "architecture": "bulk_cmos",
+    "T_nom_C": 25.0,
+    "V_nom": 1.0,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.7,
+    "vdd_max": 1.3,
+    "V_th0": 0.3442092937945444,
+    "k_T": 0.0003087073450876359,
+    "m": 2.067382173641848,
+    "alpha": 1.5806334424271402,
+    "rmse_pct": 2.9896519049343886,
+    "max_rel_err_pct": 9.92845729736313,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.7,
+        0.8,
+        0.9,
+        1.0,
+        1.1,
+        1.2,
+        1.3
+      ]
+    }
+  },
+  "ptm_45nm_mgk": {
+    "name": "ptm_45nm_mgk",
+    "source": "45nm_MGK.pm",
+    "architecture": "bulk_mgk",
+    "T_nom_C": 25.0,
+    "V_nom": 1.0,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.7,
+    "vdd_max": 1.3,
+    "V_th0": 0.2559462286664128,
+    "k_T": 0.00028622274439161897,
+    "m": 0.5000000000000018,
+    "alpha": 1.065401539788098,
+    "rmse_pct": 3.5741748219624894,
+    "max_rel_err_pct": 6.974839729700677,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.7,
+        0.8,
+        0.9,
+        1.0,
+        1.1,
+        1.2,
+        1.3
+      ]
+    }
+  },
+  "ptm_32nm_bulk": {
+    "name": "ptm_32nm_bulk",
+    "source": "32nm_bulk.pm",
+    "architecture": "bulk_cmos",
+    "T_nom_C": 25.0,
+    "V_nom": 0.9,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.63,
+    "vdd_max": 1.17,
+    "V_th0": 0.32066705478681573,
+    "k_T": 0.00021948188482090556,
+    "m": 2.0734537049429704,
+    "alpha": 1.8611231756582667,
+    "rmse_pct": 4.398396448211067,
+    "max_rel_err_pct": 13.911656208476291,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.63,
+        0.72,
+        0.81,
+        0.9,
+        0.99,
+        1.08,
+        1.17
+      ]
+    }
+  },
+  "ptm_32nm_mgk": {
+    "name": "ptm_32nm_mgk",
+    "source": "32nm_MGK.pm",
+    "architecture": "bulk_mgk",
+    "T_nom_C": 25.0,
+    "V_nom": 0.9,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.63,
+    "vdd_max": 1.17,
+    "V_th0": 0.25029603383741594,
+    "k_T": 0.0002804380720501671,
+    "m": 0.5000000000830471,
+    "alpha": 1.1414516006203939,
+    "rmse_pct": 4.819420469537717,
+    "max_rel_err_pct": 9.318687545799037,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.63,
+        0.72,
+        0.81,
+        0.9,
+        0.99,
+        1.08,
+        1.17
+      ]
+    }
+  },
+  "ptm_22nm_bulk": {
+    "name": "ptm_22nm_bulk",
+    "source": "22nm_bulk.pm",
+    "architecture": "bulk_cmos",
+    "T_nom_C": 25.0,
+    "V_nom": 0.8,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.8,
+    "vdd_max": 1.04,
+    "V_th0": 0.23587625233197804,
+    "k_T": 0.00015058117481976118,
+    "m": 2.499999999979221,
+    "alpha": 1.902324686004133,
+    "rmse_pct": 3.4191060881457274,
+    "max_rel_err_pct": 8.128813223856497,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.8,
+        0.88,
+        0.96,
+        1.04
+      ]
+    }
+  },
+  "ptm_22nm_mgk": {
+    "name": "ptm_22nm_mgk",
+    "source": "22nm_MGK.pm",
+    "architecture": "bulk_mgk",
+    "T_nom_C": 25.0,
+    "V_nom": 0.8,
+    "T_min_C": 0.0,
+    "T_max_C": 140.0,
+    "vdd_min": 0.8,
+    "vdd_max": 1.04,
+    "V_th0": 0.24836546541604446,
+    "k_T": 0.0002731194176033522,
+    "m": 0.5000000000000001,
+    "alpha": 1.355489966675015,
+    "rmse_pct": 5.2156161989181395,
+    "max_rel_err_pct": 10.597821260726814,
+    "model_variant": "alpha_power_vth",
+    "grid": {
+      "temps_C": [
+        0.0,
+        25.0,
+        50.0,
+        75.0,
+        100.0,
+        125.0,
+        140.0
+      ],
+      "vdds_V": [
+        0.8,
+        0.88,
+        0.96,
+        1.04
+      ]
+    }
+  }
+}

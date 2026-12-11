@@ -142,3 +142,16 @@ cython_debug/
 
 # scratch folder
 scratch/
+
+# Local experiment artifacts, raw PTM cards, and offline extraction/sweep tools
+# (Keep only the core engine, presets.json, and core tests on GitHub)
+ptm_cards/
+tools/
+test/simulation/test_extract_asu_ptm.py
+docs/plots/
+docs/isvlsi_comparison_results.json
+docs/INTEGRATION_PLAN.md
+docs/ISVLSI_COMPARISON_REPORT.md
+docs/PROCESS_AWARE_SCALING_METHODOLOGY.md
+docs/PTM_EXTRACTION_METHODOLOGY.md
+
