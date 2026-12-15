@@ -1,14 +1,54 @@
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 import json
 import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, NamedTuple, Optional, Union
 import warnings
 
 import numpy as np
 
 TECH_PROFILES_DIR = Path(__file__).resolve().parent / "tech_profiles"
 PRESETS_FILE = TECH_PROFILES_DIR / "presets.json"
+DEFAULT_PROFILE = "ptm_45nm_hp"
+
+
+class ResolvedEnvironment(NamedTuple):
+    """Resolved profile and operating point shared by simulator entry points."""
+
+    profile: Optional["TechProfile"]
+    temperature: Optional[float]
+    vdd: Optional[float]
+
+
+def resolve_environment(
+    profile: Optional[Union[str, Path, "TechProfile"]] = None,
+    temperature: Optional[float] = None,
+    vdd: Optional[float] = None,
+    **overrides: Optional[float],
+) -> ResolvedEnvironment:
+    """Resolve explicit settings through a node profile, or preserve vanilla mode."""
+    if profile is None and temperature is None and vdd is None and not any(
+        value is not None for value in overrides.values()
+    ):
+        return ResolvedEnvironment(None, None, None)
+
+    resolved_profile = (
+        load_tech_profile(DEFAULT_PROFILE)
+        if profile is None
+        else profile if isinstance(profile, TechProfile) else load_tech_profile(profile)
+    )
+    active_overrides = {
+        name: value for name, value in overrides.items()
+        if value is not None and hasattr(resolved_profile, name)
+    }
+    if active_overrides:
+        resolved_profile = replace(resolved_profile, **active_overrides)
+    effective_temperature = (
+        resolved_profile.T_nom_C if temperature is None else float(temperature)
+    )
+    effective_vdd = resolved_profile.V_nom if vdd is None else float(vdd)
+    resolved_profile.validate_operating_point(effective_temperature, effective_vdd)
+    return ResolvedEnvironment(resolved_profile, effective_temperature, effective_vdd)
 
 
 @dataclass(frozen=True)
@@ -30,7 +70,12 @@ class TechProfile:
     alpha: float
     rmse_pct: float = 0.0
     max_rel_err_pct: float = 0.0
-    model_variant: str = "alpha_power_vth"
+    vth_clip_sigma: float = 3.0
+    vth_floor_abs_V: float = 0.1
+    vth_floor_frac: float = 0.3
+    overdrive_margin_V: float = 0.15
+    window_tol_below_frac: float = 0.05
+    window_tol_above_frac: float = 0.10
     vth_sigma: float = 0.0
     noise_scale_nom: float = 1.0
     grid: Optional[Dict[str, Any]] = None
@@ -52,24 +97,17 @@ class TechProfile:
         """Linear temperature-dependent threshold voltage V_th(T) = V_th0 - k_T * (T - T_nom)."""
         return float(self.V_th0 - self.k_T * (temperature - self.T_nom_C))
 
-    def vth_headroom(self, min_overdrive: float = 0.02) -> float:
-        """Maximum safe |Delta V_th| keeping V_DD - V_th_i(T) >= min_overdrive across [T_min_C, T_max_C] x [vdd_min, vdd_max] and at nominal."""
-        if self.model_variant != "alpha_power_vth":
-            return float("inf")
-        max_vth = max(self.v_th(self.T_min_C), self.v_th(self.T_max_C))
-        headroom_box = self.vdd_min - max_vth - min_overdrive
-        headroom_nom = self.V_nom - self.V_th0 - min_overdrive
-        return max(0.0, float(min(headroom_box, headroom_nom)))
+    def vth_floor(self) -> float:
+        """Return the shared minimum allowed threshold voltage."""
+        return max(self.vth_floor_abs_V, self.vth_floor_frac * self.V_th0)
 
     def vth_delta_clip_bound(self) -> float:
         """Return the symmetric per-stage Vth mismatch bound for this profile."""
-        if self.model_variant != "alpha_power_vth":
-            return float("inf")
-        lower_headroom = self.V_th0 - max(0.1, 0.3 * self.V_th0)
+        lower_headroom = self.V_th0 - self.vth_floor()
         voltage_floor = self.fit_window_v[0] if self.fit_window_v is not None else self.vdd_min
         max_vth = max(self.v_th(self.T_min_C), self.v_th(self.T_max_C))
-        upper_headroom = voltage_floor - max_vth - 0.15
-        return max(0.0, float(min(3.0 * self.vth_sigma, lower_headroom, upper_headroom)))
+        upper_headroom = voltage_floor - max_vth - self.overdrive_margin_V
+        return max(0.0, float(min(self.vth_clip_sigma * self.vth_sigma, lower_headroom, upper_headroom)))
 
     def validate_operating_point(self, temperature: float, vdd: float) -> None:
         """Validate that (temperature, vdd) lies within the calibrated super-threshold domain."""
@@ -98,8 +136,8 @@ class TechProfile:
             if len(self.fit_window_v) != 2:
                 raise ValueError(f"Invalid fit_window_v for profile '{self.name}': {self.fit_window_v!r}.")
             lo, hi = self.fit_window_v
-            lower_tolerance = 0.05 * self.V_nom
-            upper_tolerance = 0.10 * self.V_nom
+            lower_tolerance = self.window_tol_below_frac * self.V_nom
+            upper_tolerance = self.window_tol_above_frac * self.V_nom
             if vdd < lo - lower_tolerance or vdd > hi + upper_tolerance:
                 raise ValueError(
                     f"VDD {vdd:g}V is outside the tolerated range for profile '{self.name}' "
@@ -176,7 +214,7 @@ class TechProfile:
         v_th_t = self.v_th(eff_t) + delta
         if not np.all(np.isfinite(delta)):
             raise ValueError("vth_delta must contain only finite values.")
-        min_stage_vth = max(0.1, 0.3 * self.V_th0)
+        min_stage_vth = self.vth_floor()
         if np.any(v_th_nom < min_stage_vth):
             raise ValueError(
                 f"V_th0 + vth_delta must be at least {min_stage_vth:.3f}V "
@@ -227,7 +265,7 @@ def list_tech_profiles(preset_file: Union[str, Path] = PRESETS_FILE) -> List[str
     if TECH_PROFILES_DIR.exists():
         names.update(
             p.stem for p in TECH_PROFILES_DIR.glob("*.json")
-            if p.name not in {"presets.json", "presets_v1.json"}
+            if p.name != "presets.json"
         )
     return sorted(names)
 

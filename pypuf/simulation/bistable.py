@@ -23,9 +23,8 @@ class XORBistableRingPUF(LTFArray):
         weights: np.ndarray,
         temperature: Optional[float] = None,
         vdd: Optional[float] = None,
-        m: float = 1.5,
-        alpha: float = 1.2,
-        scale_bias: bool = False,
+        m: Optional[float] = None,
+        alpha: Optional[float] = None,
         profile: Optional[Union[str, Path, TechProfile]] = None,
     ) -> None:
         """
@@ -37,7 +36,6 @@ class XORBistableRingPUF(LTFArray):
         :param vdd: Optional supply voltage in Volts.
         :param m: Temperature mobility exponent.
         :param alpha: Velocity saturation index.
-        :param scale_bias: Whether to scale the bias column alongside weights.
         :param profile: Optional technology profile name, path, or TechProfile instance.
         """
         if weights.shape != (k, n + 1):
@@ -52,7 +50,6 @@ class XORBistableRingPUF(LTFArray):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            scale_bias=scale_bias,
             profile=profile,
             vth_seed=int.from_bytes(
                 hashlib.sha256(b'XORBistableRingPUF' + weights[:, :-1].tobytes()).digest(),
@@ -75,9 +72,8 @@ class BistableRingPUF(XORBistableRingPUF):
         weights: np.ndarray,
         temperature: Optional[float] = None,
         vdd: Optional[float] = None,
-        m: float = 1.5,
-        alpha: float = 1.2,
-        scale_bias: bool = False,
+        m: Optional[float] = None,
+        alpha: Optional[float] = None,
         profile: Optional[Union[str, Path, TechProfile]] = None,
     ) -> None:
         if weights.shape != (n + 1,):
@@ -91,6 +87,5 @@ class BistableRingPUF(XORBistableRingPUF):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            scale_bias=scale_bias,
             profile=profile,
         )

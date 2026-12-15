@@ -332,7 +332,7 @@ def test_omitted_tv_defaults_to_profile_nominal_across_core_apis(profile_name: s
         assert np.allclose(puf_v_only.val(challenges), puf_v_exp.val(challenges))
 
 
-def test_omitted_tv_defaults_to_baseline_when_profile_is_none() -> None:
+def test_omitted_tv_without_profile_uses_default_node() -> None:
     challenges = random_inputs(n=16, N=32, seed=202)
     weights = LTFArray.normal_weights(n=16, k=2, seed=12)
     bias = np.array([0.4, -0.3])
@@ -343,18 +343,121 @@ def test_omitted_tv_defaults_to_baseline_when_profile_is_none() -> None:
         lambda **kw: LTFArray(weight_array=weights, transform="id", bias=bias, **kw),
     ):
         puf_t = factory(temperature=85.0)
-        puf_t_exp = factory(temperature=85.0, vdd=1.0)
-        assert puf_t.profile is None
+        puf_t_exp = factory(profile="ptm_45nm_hp", temperature=85.0)
+        assert puf_t.profile.name == "ptm_45nm_hp"
         assert puf_t.temperature == 85.0
-        assert puf_t.vdd == 1.0
-        assert np.allclose(puf_t.val(challenges), puf_t_exp.val(challenges))
+        assert puf_t.vdd == puf_t.profile.V_nom
+        np.testing.assert_array_equal(puf_t.val(challenges), puf_t_exp.val(challenges))
 
         puf_v = factory(vdd=0.8)
-        puf_v_exp = factory(temperature=20.0, vdd=0.8)
-        assert puf_v.profile is None
-        assert puf_v.temperature == 20.0
+        puf_v_exp = factory(profile="ptm_45nm_hp", vdd=0.8)
+        assert puf_v.profile.name == "ptm_45nm_hp"
+        assert puf_v.temperature == puf_v.profile.T_nom_C
         assert puf_v.vdd == 0.8
-        assert np.allclose(puf_v.val(challenges), puf_v_exp.val(challenges))
+        np.testing.assert_array_equal(puf_v.val(challenges), puf_v_exp.val(challenges))
+
+
+def test_default_node_subset_matches_explicit_profile_bit_for_bit() -> None:
+    challenges = random_inputs(n=32, N=64, seed=203)
+    implicit = ArbiterPUF(
+        n=32,
+        seed=204,
+        noisiness=0.03,
+        temperature=60.0,
+        vdd=0.9,
+    )
+    explicit = ArbiterPUF(
+        n=32,
+        seed=204,
+        noisiness=0.03,
+        profile="ptm_45nm_hp",
+        temperature=60.0,
+        vdd=0.9,
+    )
+    assert implicit.profile.name == "ptm_45nm_hp"
+    np.testing.assert_array_equal(implicit.val(challenges), explicit.val(challenges))
+    np.testing.assert_array_equal(implicit.eval(challenges), explicit.eval(challenges))
+    np.testing.assert_array_equal(
+        implicit.r_eval(3, challenges),
+        explicit.r_eval(3, challenges),
+    )
+
+
+def test_nominal_profile_scaling_is_identity_with_per_weight_vth_offsets() -> None:
+    prof = _load_profile_quiet("ptm_45nm_hp")
+    assert prof.vth_sigma > 0
+    challenges = random_inputs(n=32, N=64, seed=205)
+    vanilla = ArbiterPUF(n=32, seed=206, noisiness=0.0)
+    nominal = ArbiterPUF(
+        n=32,
+        seed=206,
+        noisiness=0.0,
+        profile=prof,
+        temperature=prof.T_nom_C,
+        vdd=prof.V_nom,
+    )
+    assert nominal._vth_delta is not None
+    np.testing.assert_array_equal(nominal.val(challenges), vanilla.val(challenges))
+    np.testing.assert_array_equal(nominal.eval(challenges), vanilla.eval(challenges))
+
+
+def test_uniform_environment_scaling_preserves_unbiased_noiseless_responses() -> None:
+    prof = replace(_load_profile_quiet("ptm_45nm_hp"), vth_sigma=0.0)
+    weights = LTFArray.normal_weights(n=32, k=1, seed=207)
+    vanilla = LTFArray(weight_array=weights.copy(), transform="id", bias=0.0)
+    environmental = LTFArray(
+        weight_array=weights.copy(),
+        transform="id",
+        bias=0.0,
+        profile=prof,
+    )
+    challenges = random_inputs(n=32, N=64, seed=208)
+    expected = vanilla.eval(challenges)
+    for temperature, vdd in ((0.0, 0.8), (60.0, 0.9), (140.0, 1.2)):
+        with environmental._temporary_env(temperature=temperature, vdd=vdd):
+            np.testing.assert_array_equal(environmental.eval(challenges), expected)
+
+
+def test_profile_parameters_are_optional_overrides() -> None:
+    prof = _load_profile_quiet("ptm_45nm_hp")
+    defaulted = LTFArray(
+        weight_array=LTFArray.normal_weights(n=16, k=2, seed=18),
+        transform="id",
+        profile=prof,
+        m=None,
+        alpha=None,
+    )
+    overridden = LTFArray(
+        weight_array=LTFArray.normal_weights(n=16, k=2, seed=18),
+        transform="id",
+        profile=prof,
+        m=prof.m + 0.25,
+        alpha=prof.alpha + 0.25,
+    )
+    assert defaulted.m == prof.m
+    assert defaulted.alpha == prof.alpha
+    assert overridden.m == prof.m + 0.25
+    assert overridden.alpha == prof.alpha + 0.25
+
+
+def test_temporary_profile_override_uses_new_profile_nominal_point() -> None:
+    puf = ArbiterPUF(
+        n=16,
+        seed=19,
+        noisiness=0.0,
+        profile="ptm_45nm_hp",
+        temperature=80.0,
+        vdd=0.9,
+    )
+    with puf._temporary_env(profile="ptm_65nm_lp"):
+        assert puf.profile.name == "ptm_65nm_lp"
+        assert puf.temperature == puf.profile.T_nom_C
+        assert puf.vdd == puf.profile.V_nom
+        assert puf.m == puf.profile.m
+        assert puf.alpha == puf.profile.alpha
+    assert puf.profile.name == "ptm_45nm_hp"
+    assert puf.temperature == 80.0
+    assert puf.vdd == 0.9
 
 
 # ---------------------------------------------------------------------------

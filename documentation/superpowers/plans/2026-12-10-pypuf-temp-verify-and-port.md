@@ -182,3 +182,5 @@ Expected: All tests PASS; `.venv/` is gitignored or untracked without polluting 
 git add pypuf/simulation/base.py pypuf/simulation/temp_voltage.py test/simulation/test_temp_voltage.py README.md
 git commit -m "fix: restore LTFArray defaults, isolate temperature scaling, and add PhysicalFactors tests"
 ```
+> Superseded by [MODEL.md](../../MODEL.md) for current model behavior.
+

@@ -92,3 +92,5 @@ Representative slices (`Vdd=1.5` Temperature Sweep and `T=40` Voltage Sweep):
 
 ## 5. ML Modeling Attacks
 - Skipped in this run as requested (`tensorflow` and `scikit-learn` are also not installed in `.venv`, so `pypuf.attack` cannot be imported).
+> Historical comparison results include the retired `isvlsi2026` preset; current model behavior is documented in [MODEL.md](MODEL.md).
+

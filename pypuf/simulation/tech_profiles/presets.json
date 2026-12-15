@@ -15,7 +15,6 @@
     "alpha": 1.7415736561465796,
     "rmse_pct": 3.0146135184855,
     "max_rel_err_pct": 9.814348681235884,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.092366,
     "noise_scale_nom": 5.805711831841799,
     "grid": {
@@ -70,7 +69,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.3497048088537976,
     "usable": false,
-    "unusable_reason": "fit-window RMSE 3.01% exceeds 3.0%"
+    "unusable_reason": "fit-window RMSE 3.01% exceeds 3.0%",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_16nm_lp": {
     "name": "ptm_16nm_lp",
@@ -88,7 +93,6 @@
     "alpha": 1.1958444279624523,
     "rmse_pct": 8.845830567738473,
     "max_rel_err_pct": 17.874503949093924,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.116673,
     "noise_scale_nom": 6.033404624580927,
     "grid": {
@@ -145,7 +149,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.6944136335257419,
     "usable": false,
-    "unusable_reason": "fit-window RMSE 8.85% exceeds 3.0%"
+    "unusable_reason": "fit-window RMSE 8.85% exceeds 3.0%",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_22nm_hp": {
     "name": "ptm_22nm_hp",
@@ -163,7 +173,6 @@
     "alpha": 1.5803961314259407,
     "rmse_pct": 2.8592599095478497,
     "max_rel_err_pct": 9.047602748187556,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.074246,
     "noise_scale_nom": 3.742875349513587,
     "grid": {
@@ -218,7 +227,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.37633114848657817,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_22nm_lp": {
     "name": "ptm_22nm_lp",
@@ -236,7 +251,6 @@
     "alpha": 1.3229112425121556,
     "rmse_pct": 6.4079887346430455,
     "max_rel_err_pct": 17.200511295179613,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.098995,
     "noise_scale_nom": 4.223669469367785,
     "grid": {
@@ -293,7 +307,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.6515818883189887,
     "usable": false,
-    "unusable_reason": "fit-window RMSE 6.41% exceeds 3.0%"
+    "unusable_reason": "fit-window RMSE 6.41% exceeds 3.0%",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_32nm_hp": {
     "name": "ptm_32nm_hp",
@@ -311,7 +331,6 @@
     "alpha": 1.3946922809976179,
     "rmse_pct": 2.4317313727759413,
     "max_rel_err_pct": 8.65203146989573,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.055906,
     "noise_scale_nom": 2.326773097621343,
     "grid": {
@@ -366,7 +385,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.3843929991162559,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_32nm_lp": {
     "name": "ptm_32nm_lp",
@@ -384,7 +409,6 @@
     "alpha": 1.3780111432508195,
     "rmse_pct": 2.674512886864386,
     "max_rel_err_pct": 8.91390330630124,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.077782,
     "noise_scale_nom": 2.6946323199850544,
     "grid": {
@@ -441,7 +465,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.5734511491910363,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_45nm_hp": {
     "name": "ptm_45nm_hp",
@@ -459,7 +489,6 @@
     "alpha": 1.288368064129468,
     "rmse_pct": 1.9719039624874988,
     "max_rel_err_pct": 6.230231038249701,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.013432,
     "noise_scale_nom": 1.4352644883571575,
     "grid": {
@@ -514,7 +543,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.37103828625623636,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_45nm_lp": {
     "name": "ptm_45nm_lp",
@@ -532,7 +567,6 @@
     "alpha": 1.2999837982997215,
     "rmse_pct": 1.6546643999172408,
     "max_rel_err_pct": 4.932315574559879,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.019342,
     "noise_scale_nom": 1.6752588587745794,
     "grid": {
@@ -591,7 +625,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.5504036205118752,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_65nm_lp": {
     "name": "ptm_65nm_lp",
@@ -609,7 +649,6 @@
     "alpha": 1.1226795137278776,
     "rmse_pct": 1.25132442952156,
     "max_rel_err_pct": 3.9226778474753745,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.01291,
     "noise_scale_nom": 1.0,
     "grid": {
@@ -663,7 +702,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.30118218701989774,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_180nm_bulk": {
     "name": "ptm_180nm_bulk",
@@ -681,7 +726,6 @@
     "alpha": 1.1296492751366944,
     "rmse_pct": 0.6977373775164658,
     "max_rel_err_pct": 2.2090791538527195,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.006877,
     "noise_scale_nom": 0.29992509477798596,
     "grid": {
@@ -752,7 +796,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.3428740505425785,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_130nm_bulk": {
     "name": "ptm_130nm_bulk",
@@ -770,7 +820,6 @@
     "alpha": 1.0000000000000002,
     "rmse_pct": 1.0827310395493195,
     "max_rel_err_pct": 2.7065571400917903,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.006882,
     "noise_scale_nom": 0.4268897818410675,
     "grid": {
@@ -836,7 +885,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.25312133711371043,
     "usable": false,
-    "unusable_reason": "alpha fit is within 1% of a bound"
+    "unusable_reason": "alpha fit is within 1% of a bound",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_90nm_bulk": {
     "name": "ptm_90nm_bulk",
@@ -854,7 +909,6 @@
     "alpha": 1.016507634415787,
     "rmse_pct": 1.139366125829134,
     "max_rel_err_pct": 3.078372776124553,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.009625,
     "noise_scale_nom": 0.6618445837000423,
     "grid": {
@@ -918,7 +972,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.27478515710547335,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_45nm_bulk": {
     "name": "ptm_45nm_bulk",
@@ -936,7 +996,6 @@
     "alpha": 1.3220226985950914,
     "rmse_pct": 1.6185115248439885,
     "max_rel_err_pct": 5.245795012386364,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.018805,
     "noise_scale_nom": 1.67640920933469,
     "grid": {
@@ -991,7 +1050,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.34555586619402245,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_45nm_mgk": {
     "name": "ptm_45nm_mgk",
@@ -1009,7 +1074,6 @@
     "alpha": 1.0000000000000002,
     "rmse_pct": 0.5623682657210796,
     "max_rel_err_pct": 1.7821892569951907,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.011611,
     "noise_scale_nom": 0.9266245727362648,
     "grid": {
@@ -1070,7 +1134,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.18670461947101002,
     "usable": false,
-    "unusable_reason": "alpha fit is within 1% of a bound"
+    "unusable_reason": "alpha fit is within 1% of a bound",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_32nm_bulk": {
     "name": "ptm_32nm_bulk",
@@ -1088,7 +1158,6 @@
     "alpha": 1.4834719587380678,
     "rmse_pct": 2.2436812785161173,
     "max_rel_err_pct": 7.698109681623841,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.080212,
     "noise_scale_nom": 2.7857026509678264,
     "grid": {
@@ -1143,7 +1212,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.3814475453906741,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_32nm_mgk": {
     "name": "ptm_32nm_mgk",
@@ -1161,7 +1236,6 @@
     "alpha": 1.0000000000000002,
     "rmse_pct": 0.5060193310140809,
     "max_rel_err_pct": 1.5252287651242216,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.03646,
     "noise_scale_nom": 1.3888999536668603,
     "grid": {
@@ -1221,7 +1295,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.20596148534444897,
     "usable": false,
-    "unusable_reason": "alpha fit is within 1% of a bound"
+    "unusable_reason": "alpha fit is within 1% of a bound",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_22nm_bulk": {
     "name": "ptm_22nm_bulk",
@@ -1239,7 +1319,6 @@
     "alpha": 1.5391502140223214,
     "rmse_pct": 3.734047334392087,
     "max_rel_err_pct": 10.81295573325452,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.084853,
     "noise_scale_nom": 3.755075318072891,
     "grid": {
@@ -1296,7 +1375,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.3657193189893418,
     "usable": false,
-    "unusable_reason": "fit-window RMSE 3.73% exceeds 3.0%"
+    "unusable_reason": "fit-window RMSE 3.73% exceeds 3.0%",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_22nm_mgk": {
     "name": "ptm_22nm_mgk",
@@ -1314,7 +1399,6 @@
     "alpha": 1.048143599004681,
     "rmse_pct": 0.5765089210962063,
     "max_rel_err_pct": 1.9432404698883003,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.045962,
     "noise_scale_nom": 2.3591307269152604,
     "grid": {
@@ -1369,7 +1453,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.23209052959774154,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_20nm_finfet_hp": {
     "name": "ptm_20nm_finfet_hp",
@@ -1387,7 +1477,6 @@
     "alpha": 1.0000000000000002,
     "rmse_pct": 0.6358710192782776,
     "max_rel_err_pct": 1.426810179723209,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.036628,
     "noise_scale_nom": 1.4961948443312951,
     "grid": {
@@ -1448,7 +1537,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.19355888801476379,
     "usable": false,
-    "unusable_reason": "alpha fit is within 1% of a bound"
+    "unusable_reason": "alpha fit is within 1% of a bound",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_16nm_finfet_hp": {
     "name": "ptm_16nm_finfet_hp",
@@ -1466,7 +1561,6 @@
     "alpha": 1.0175941402257143,
     "rmse_pct": 0.5442660545531086,
     "max_rel_err_pct": 1.7603820064141278,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.040249,
     "noise_scale_nom": 1.882786589165704,
     "grid": {
@@ -1550,7 +1644,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.20040251645172769,
     "usable": false,
-    "unusable_reason": "20 SPICE delay point(s) failed inside the fit window"
+    "unusable_reason": "20 SPICE delay point(s) failed inside the fit window",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_14nm_finfet_hp": {
     "name": "ptm_14nm_finfet_hp",
@@ -1568,7 +1668,6 @@
     "alpha": 1.0481782222568112,
     "rmse_pct": 0.6744214861380451,
     "max_rel_err_pct": 2.371149318717044,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.042521,
     "noise_scale_nom": 2.26608026831025,
     "grid": {
@@ -1635,7 +1734,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.20440929951403922,
     "usable": false,
-    "unusable_reason": "7 SPICE delay point(s) failed inside the fit window"
+    "unusable_reason": "7 SPICE delay point(s) failed inside the fit window",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_10nm_finfet_hp": {
     "name": "ptm_10nm_finfet_hp",
@@ -1653,7 +1758,6 @@
     "alpha": 1.0088195374083795,
     "rmse_pct": 0.7460820980590743,
     "max_rel_err_pct": 2.4648102514970667,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.046263,
     "noise_scale_nom": 2.8147154069130447,
     "grid": {
@@ -1724,7 +1828,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.201572347771862,
     "usable": false,
-    "unusable_reason": "alpha fit is within 1% of a bound; 3 SPICE delay point(s) failed inside the fit window"
+    "unusable_reason": "alpha fit is within 1% of a bound; 3 SPICE delay point(s) failed inside the fit window",
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_7nm_finfet_hp": {
     "name": "ptm_7nm_finfet_hp",
@@ -1742,7 +1852,6 @@
     "alpha": 1.104213293817556,
     "rmse_pct": 0.7811036495134255,
     "max_rel_err_pct": 2.3525308264906815,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.051615,
     "noise_scale_nom": 3.621936704389806,
     "grid": {
@@ -1803,7 +1912,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.20208459700245116,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_10nm_finfet_lstp": {
     "name": "ptm_10nm_finfet_lstp",
@@ -1821,7 +1936,6 @@
     "alpha": 1.3626941373899326,
     "rmse_pct": 1.5089435754724347,
     "max_rel_err_pct": 4.618501781484293,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.05987,
     "noise_scale_nom": 4.1669923383136,
     "grid": {
@@ -1881,7 +1995,13 @@
     "extraction_version": 2,
     "V_th0_dc": 0.39252301543072987,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   },
   "ptm_7nm_finfet_lstp": {
     "name": "ptm_7nm_finfet_lstp",
@@ -1899,7 +2019,6 @@
     "alpha": 1.3730927513902516,
     "rmse_pct": 1.5953872537965308,
     "max_rel_err_pct": 5.028884048668427,
-    "model_variant": "alpha_power_vth",
     "vth_sigma": 0.06993,
     "noise_scale_nom": 5.68611090962258,
     "grid": {
@@ -1959,6 +2078,12 @@
     "extraction_version": 2,
     "V_th0_dc": 0.395266488738428,
     "usable": true,
-    "unusable_reason": null
+    "unusable_reason": null,
+    "vth_clip_sigma": 3.0,
+    "vth_floor_abs_V": 0.1,
+    "vth_floor_frac": 0.3,
+    "overdrive_margin_V": 0.15,
+    "window_tol_below_frac": 0.05,
+    "window_tol_above_frac": 0.1
   }
 }

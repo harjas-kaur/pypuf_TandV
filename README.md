@@ -61,7 +61,7 @@ environmental drift from intrinsic stochastic noise:
 - **Local Reference Reliability (LRR):** compares responses to a reference
   measured at the *same* operating point — captures intrinsic noise only.
 - **Global Reference Reliability (GRR):** compares responses to a reference
-  measured once at nominal conditions (25°C, 1.2V) and re-evaluated across the
+  measured once at the technology profile's nominal conditions and re-evaluated across the
   full sweep — captures the combined effect of environmental drift and
   stochastic variability.
 
@@ -69,9 +69,9 @@ environmental drift from intrinsic stochastic noise:
 
 - **Setup:** `n = 64` challenge bits, 100,000 CRPs, evaluated across Arbiter,
   XOR Arbiter, Feed-Forward Arbiter, XOR Feed-Forward Arbiter, Permutation,
-  Interpose, and Lightweight Secure PUF architectures. Full sweep range:
-  0–140°C and 0.5–3V. Default parameters: `m = 1.5`, `α = 1.2` (NMOS) / `1.5`
-  (PMOS).
+  Interpose, and Lightweight Secure PUF architectures. The implicit node is
+  `ptm_45nm_hp` (0–140°C, 0.8–1.2V); `m`, `alpha`, and all other model
+  parameters are loaded from the selected profile JSON.
 - **Structural metrics** (bias/uniformity, uniqueness, similarity) stay close to
   their theoretical 50% ideal across the full environmental range (deviations
   under 0.15%), regardless of architecture.
@@ -82,7 +82,7 @@ environmental drift from intrinsic stochastic noise:
   architecture; the **Interpose PUF** is the most sensitive, since delay
   perturbations propagate through its sequential PUF stages.
 - **ML modeling attacks** (Least Squares, LMN, Logistic Regression, MLP) were
-  trained at nominal conditions (25°C, 1.2V) and evaluated across the full
+  trained at profile nominal conditions and evaluated across the full
   environmental sweep without retraining. The MLP attack was most effective
   (0.84 nominal accuracy) and was used for cross-environment analysis.
   Modeling accuracy is strongly dependent on operating conditions — lowest at

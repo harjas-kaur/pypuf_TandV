@@ -14,7 +14,6 @@
   "alpha": 1.0175941402257143,
   "rmse_pct": 0.5442660545531086,
   "max_rel_err_pct": 1.7603820064141278,
-  "model_variant": "alpha_power_vth",
   "vth_sigma": 0.040249,
   "noise_scale_nom": 1.882786589165704,
   "grid": {
@@ -98,5 +97,11 @@
   "extraction_version": 2,
   "V_th0_dc": 0.20040251645172769,
   "usable": false,
-  "unusable_reason": "20 SPICE delay point(s) failed inside the fit window"
+  "unusable_reason": "20 SPICE delay point(s) failed inside the fit window",
+  "vth_clip_sigma": 3.0,
+  "vth_floor_abs_V": 0.1,
+  "vth_floor_frac": 0.3,
+  "overdrive_margin_V": 0.15,
+  "window_tol_below_frac": 0.05,
+  "window_tol_above_frac": 0.1
 }

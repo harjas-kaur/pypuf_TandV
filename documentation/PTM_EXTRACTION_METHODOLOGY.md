@@ -119,7 +119,9 @@ Vin (PULSE 0 -> pvdd, 100p delay, 20p tr/tf, 1n pw, 2.2n period)
 
 ### 5.1 Eq. (2) Delay Scaling Model
 
-In `alpha_power_scaling`, `TechProfile.scaling_factor` (`model_variant="alpha_power_vth"`), and `PhysicalFactors.process`, normalized delay scaling relative to $(T_{\text{nom},C}, V_{\text{nom}})$ is modeled by:
+In `alpha_power_scaling`, `TechProfile.scaling_factor`, and
+`PhysicalFactors.process`, normalized delay scaling relative to
+$(T_{\text{nom},C}, V_{\text{nom}})$ is modeled by:
 
 $$S(T, V_{DD}) = \left(\frac{T_K}{T_{\text{nom},K}}\right)^{m} \cdot \left(\frac{V_{DD}}{V_{\text{nom}}}\right) \cdot \left(\frac{V_{\text{nom}} - V_{\text{th0}}}{V_{DD} - V_{\text{th}}(T)}\right)^{\alpha}$$
 
@@ -131,9 +133,8 @@ where:
 
 Both supplied operating coordinates are used by `TechProfile.scaling_factor`
 and `PhysicalFactors.process()`. A one-axis analysis holds the other coordinate
-at its nominal value ($T_{\text{nom},C}$ or $V_{\text{nom}}$). When
-`model_variant="legacy_ratio"` (or `V_th0 is None` in `PhysicalFactors`), the
-model falls back to $(T_K / T_{\text{nom},K})^m / (V_{DD} / V_{\text{nom}})^\alpha$.
+at its nominal value ($T_{\text{nom},C}$ or $V_{\text{nom}}$). Eq. (2) with the
+temperature-dependent threshold voltage is the only runtime formula.
 
 ### 5.2 Windowed bounded nonlinear least squares
 
@@ -170,11 +171,11 @@ points, fit-window model curves, and the dense-grid extrapolation shaded.
 
 ### 6.2 Runtime validation
 
-For v2 profiles the calibrated voltage interval is `fit_window_v`; small
-excursions of at most 5% of Vnom below it or 10% above it warn, and larger
-excursions raise `ValueError`. Temperature range and strict positive-overdrive
-checks remain active. Legacy profiles without `fit_window_v` keep their
-existing `vdd_min`/`vdd_max` checks.
+For profiles with a calibrated voltage interval `fit_window_v`, the
+`window_tol_below_frac` and `window_tol_above_frac` JSON fields set the
+permitted relative excursions; tolerated excursions warn and larger ones
+raise `ValueError`. Temperature range and strict positive-overdrive checks
+remain active. Profiles without `fit_window_v` use `vdd_min`/`vdd_max`.
 
 The validated `TechProfile` is serialized and bundled into [`pypuf/simulation/tech_profiles/presets.json`](file:///home/Harjas/pypuf_TandV/pypuf/simulation/tech_profiles/presets.json) (packaged via `setup.py` `package_data`), so library users do not need `ngspice` or PDK files unless they want to extract custom technology nodes.
 
@@ -186,11 +187,10 @@ Each entry in `presets.json` is a self-contained JSON object mapped directly to 
 
 | Field | Type | Units | Meaning & Role |
 | :--- | :--- | :--- | :--- |
-| `name` | `str` | — | Unique preset identifier (e.g., `"ptm_65nm_lp"`, `"isvlsi2026"`). |
+| `name` | `str` | — | Unique preset identifier (e.g., `"ptm_65nm_lp"`). |
 | `source` | `str` | — | Provenance filename or reference (e.g., `"65nm_bulk.pm"`). |
-| `architecture` | `str` | — | Process tier tag (`"bulk_hp"`, `"bulk_lp"`, or `"analytical_baseline"`). |
-| `model_variant` | `str` | — | `"alpha_power_vth"` (full Eq. 2 with $V_{\text{th}}(T)$) or `"legacy_ratio"` (ISVLSI baseline). |
-| `T_nom_C` | `float` | °C | Nominal reference temperature where $S(T_{\text{nom}}, V_{\text{nom}}) = 1.0$ (`25.0` °C for PTM, `20.0` °C for `isvlsi2026`). |
+| `architecture` | `str` | — | Process tier tag (for example `"bulk_hp"`, `"bulk_lp"`, or `"finfet_hp"`). |
+| `T_nom_C` | `float` | °C | Nominal reference temperature where $S(T_{\text{nom}}, V_{\text{nom}}) = 1.0$. |
 | `V_nom` | `float` | V | Nominal supply voltage for the technology node. |
 | `T_min_C`, `T_max_C` | `float` | °C | Calibrated temperature bounds (`0.0` to `140.0` °C for PTM presets). |
 | `vdd_min`, `vdd_max` | `float` | V | Retained for compatibility; v2 profiles use `fit_window_v` for runtime voltage validity. |
@@ -205,6 +205,8 @@ Each entry in `presets.json` is a self-contained JSON object mapped directly to 
 | `alpha_nmos`, `alpha_pmos` | `float` | — | Informational single-device strong-inversion alpha fits. |
 | `bounds_hit`, `temperature_inversion` | `list`, `int` | — | Fitted bounds within 1% and the measured sign of d(delay)/dT at Vnom (-1, 0, +1). |
 | `vth_sigma`, `noise_scale_nom` | `float` | V, — | Existing Stage 1.5 mismatch and nominal noise calibrations, preserved unchanged during extraction. |
+| `vth_clip_sigma`, `vth_floor_abs_V`, `vth_floor_frac` | `float` | —, V, — | JSON-driven Vth mismatch clip multiplier and shared threshold floor. |
+| `overdrive_margin_V`, `window_tol_below_frac`, `window_tol_above_frac` | `float` | V, —, — | JSON-driven mismatch headroom and fit-window tolerances. |
 | `extraction_version`, `usable`, `unusable_reason` | `int`, `bool`, `str` | — | Extraction version and explicit loader eligibility. |
 | `grid` | `dict \| null` | °C, V | Exact `temps_C` and `vdds_V` arrays swept in `ngspice` for reproducibility (`null` for analytical baseline). |
 

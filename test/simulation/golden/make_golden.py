@@ -15,7 +15,6 @@ if not (BASELINE / "pypuf" / "__init__.py").is_file():
 from pypuf.simulation import __file__ as simulation_package_file  # noqa: E402
 from golden.scenarios import (  # noqa: E402
     CHALLENGES,
-    CONFIGS,
     NOISINESS,
     PUF_CLASSES,
     R,
@@ -32,18 +31,13 @@ def main() -> None:
     responses = {}
     skipped = []
     for class_name in PUF_CLASSES:
-        for config in CONFIGS:
+        for config in ("vanilla",):
             combination_responses = {}
             try:
                 for noisiness in NOISINESS:
-                    for corner, temperature, vdd in _corners(config):
+                    for corner, _, _ in _corners(config):
                         simulation = build_simulation(class_name, config, noisiness)
-                        result = simulation.r_eval(
-                            r=R,
-                            challenges=CHALLENGES,
-                            temperature=temperature,
-                            vdd=vdd,
-                        )
+                        result = simulation.r_eval(r=R, challenges=CHALLENGES)
                         label = case_label(class_name, config, noisiness, corner)
                         combination_responses[label] = result.astype(np.int8)
             except Exception as error:

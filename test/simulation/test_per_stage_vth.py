@@ -78,13 +78,10 @@ def test_super_threshold_safety_at_worst_corner_with_large_vth_sigma() -> None:
         alpha=1.3,
         vth_sigma=0.05,
     )
-    headroom = tight_prof.vth_headroom(min_overdrive=0.02)
-    assert headroom > 0.0
-
     puf = XORArbiterPUF(n=64, k=4, seed=7, noisiness=0.0, profile=tight_prof)
     assert puf._vth_delta is not None
     assert puf._vth_delta.shape == (4, 64)
-    assert np.all(np.abs(puf._vth_delta) <= min(3.0 * 0.05, headroom) + 1e-15)
+    assert np.all(np.abs(puf._vth_delta) <= tight_prof.vth_delta_clip_bound() + 1e-15)
 
     # Must evaluate cleanly at worst-case corner (T_min_C, vdd_min)
     challenges = random_inputs(N=100, n=64, seed=11)
@@ -104,10 +101,12 @@ def test_vth_clip_respects_profile_floor_and_reports_clipped_fraction() -> None:
         puf = XORArbiterPUF(n=64, k=4, seed=7, noisiness=0.0, profile=profile)
 
     assert puf._vth_delta is not None
-    min_stage_vth = max(0.1, 0.3 * profile.V_th0)
+    min_stage_vth = profile.vth_floor()
     assert np.all(profile.V_th0 + puf._vth_delta >= min_stage_vth - 1e-15)
     max_temperature_vth = max(profile.v_th(profile.T_min_C), profile.v_th(profile.T_max_C))
-    assert max_temperature_vth + np.max(puf._vth_delta) <= profile.fit_window_v[0] - 0.15 + 1e-15
+    assert max_temperature_vth + np.max(puf._vth_delta) <= (
+        profile.fit_window_v[0] - profile.overdrive_margin_V + 1e-15
+    )
 
 
 def test_static_vth_delta_across_r_eval_sweeps_and_chain_slicing() -> None:

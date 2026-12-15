@@ -30,7 +30,7 @@ PUF_CLASSES = (
     "BistableRingPUF",
     "XORBistableRingPUF",
 )
-CONFIGS = ("vanilla", "vanilla_tv", "isvlsi2026", "ptm_65nm_lp", "ptm_16nm_hp")
+CONFIGS = ("vanilla", "default_node", "ptm_65nm_lp", "ptm_16nm_hp")
 NOISINESS = (0.0, 0.05)
 N = 64
 CHALLENGE_COUNT = 2000
@@ -41,26 +41,20 @@ CHALLENGES = np.random.default_rng(202605).choice((-1, 1), size=(CHALLENGE_COUNT
 def _environment(config: str) -> Dict[str, object]:
     if config == "vanilla":
         return {}
-    if config == "vanilla_tv":
-        return {"temperature": 60.0, "vdd": 1.2}
+    if config == "default_node":
+        profile = load_tech_profile("ptm_45nm_hp")
+        return {"temperature": profile.T_nom_C, "vdd": profile.V_nom}
     return {"profile": load_tech_profile(config, allow_unusable=True)}
 
 
 def _corners(config: str) -> List[Tuple[str, float, float]]:
     if config == "vanilla":
-        return [
-            ("nominal", 20.0, 1.0),
-            ("hot_low_v", 60.0, 0.8),
-            ("cold_high_v", 0.0, 1.2),
-        ]
-    if config == "vanilla_tv":
-        return [
-            ("nominal", 60.0, 1.2),
-            ("hot_low_v", 100.0, 0.8),
-            ("cold_high_v", 0.0, 1.5),
-        ]
+        return [("nominal", 20.0, 1.0)]
 
-    profile = load_tech_profile(config, allow_unusable=True)
+    profile = load_tech_profile(
+        "ptm_45nm_hp" if config == "default_node" else config,
+        allow_unusable=True,
+    )
     hot_t = profile.T_min_C + 0.8 * (profile.T_max_C - profile.T_min_C)
     hot_v = profile.vdd_min + 0.2 * (profile.V_nom - profile.vdd_min)
     cold_t = profile.T_min_C + 0.2 * (profile.T_nom_C - profile.T_min_C)

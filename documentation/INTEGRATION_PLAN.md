@@ -1,4 +1,4 @@
-> **STATUS: SUPERSEDED**
+> Superseded by [MODEL.md](MODEL.md) for current model behavior.
 >
 > The environment API is `profile`, `temperature`, and `vdd`, with `m` and
 > `alpha` available for no-profile calculations. Use the profile nominal
@@ -31,7 +31,6 @@ Integrate the extracted ASU PTM `TechProfile` presets (`180nm`–`16nm`) into `p
      - Keep `m` and `alpha` available for no-profile calculations.
      - Add `profile: Optional[Union[str, TechProfile]] = None`, `temperature: Optional[float] = None`, `vdd: Optional[float] = None`.
      - If `profile is not None`: load `self._profile = load_tech_profile(profile)` once at init, and default `temperature` / `vdd` if `None` to `self._profile.T_nom_C` / `self._profile.V_nom`.
-     - Keep `scale_bias: bool = False`.
   3. **`LTFArray.ltf_eval` (lines 481–489)**:
      - If `self._profile is None`: `scaling_factor = 1.0` (ideal case).
      - Else: resolve `eff_t = self._profile.T_nom_C if self.temperature is None else self.temperature` and `eff_v = self._profile.V_nom if self.vdd is None else self.vdd`, and compute `scaling_factor = self._profile.scaling_factor(eff_t, eff_v)` (which enforces `T_min_C <= T <= T_max_C`, `vdd_min <= vdd <= vdd_max`, and `vdd > V_th(T)`).

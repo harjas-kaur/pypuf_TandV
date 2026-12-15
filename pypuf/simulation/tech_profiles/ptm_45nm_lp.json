@@ -14,7 +14,6 @@
   "alpha": 1.2999837982997215,
   "rmse_pct": 1.6546643999172408,
   "max_rel_err_pct": 4.932315574559879,
-  "model_variant": "alpha_power_vth",
   "vth_sigma": 0.019342,
   "noise_scale_nom": 1.6752588587745794,
   "grid": {
@@ -73,5 +72,11 @@
   "extraction_version": 2,
   "V_th0_dc": 0.5504036205118752,
   "usable": true,
-  "unusable_reason": null
+  "unusable_reason": null,
+  "vth_clip_sigma": 3.0,
+  "vth_floor_abs_V": 0.1,
+  "vth_floor_frac": 0.3,
+  "overdrive_margin_V": 0.15,
+  "window_tol_below_frac": 0.05,
+  "window_tol_above_frac": 0.1
 }

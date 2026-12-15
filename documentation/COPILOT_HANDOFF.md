@@ -1,3 +1,5 @@
+> Superseded by [MODEL.md](MODEL.md) for current model behavior.
+
 # Copilot CLI Handoff: Process-Aware Physics Pipeline (`pypuf_TandV`)
 
 > **API update:** Environmental scaling now uses the configured `profile`,
@@ -44,7 +46,7 @@
 1. **Arbiter Metastability Window ($t_{\text{meta}}$)**:
    - `eval()` uses ideal zero-width `sign(Δt)` with no $(T, V_{\text{DD}})$-dependent setup/hold metastability window ($|\Delta t| \lesssim t_{\text{meta}}$).
 2. **Bias Term (`weight_array[:, -1]`) & FeedForward Bias**:
-   - `scale_bias` defaults to `False`, and `FeedForwardArbiterPUF.val()` omits the bias column (`0.0`).
+   - Bias remains unscaled, and `FeedForwardArbiterPUF.val()` omits the bias column (`0.0`).
 3. **Bistable Ring PUF Noise (`BistableRingPUF`, `XORBistableRingPUF`, `pypuf/simulation/bistable.py`)**:
    - Subclass `LTFArray` directly with no `noisiness`/`sigma_noise`, so `LRR == 1.0` everywhere.
 4. **Stage-to-Stage Nonlinearity (Slew & Load NLDM)**:

@@ -1,3 +1,5 @@
+> Superseded by [MODEL.md](MODEL.md) for current model behavior.
+
 # Pelgrom-Calibrated Per-Stage $V_{\text{th}}$ Mismatch Approach
 
 **Status**: Approved Design Approach (Zero New PUF Constructor Parameters)  

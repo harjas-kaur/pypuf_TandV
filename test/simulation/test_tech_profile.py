@@ -4,7 +4,12 @@ import warnings
 
 import pytest
 
-from pypuf.simulation.tech_profile import TechProfile, list_tech_profiles, load_tech_profile
+from pypuf.simulation.tech_profile import (
+    DEFAULT_PROFILE,
+    TechProfile,
+    list_tech_profiles,
+    load_tech_profile,
+)
 
 
 def test_alpha_power_vth_nominal_and_temperature_inversion() -> None:
@@ -69,6 +74,43 @@ def test_fit_window_warns_on_small_excursion_and_rejects_large_excursion() -> No
         profile.scaling_factor(profile.T_nom_C, 1.44)
 
 
+def test_vth_clip_limits_are_profile_driven() -> None:
+    profile = TechProfile(
+        name="clip_constants",
+        source="synthetic",
+        architecture="bulk",
+        T_nom_C=25.0,
+        V_nom=1.0,
+        T_min_C=0.0,
+        T_max_C=140.0,
+        vdd_min=0.9,
+        vdd_max=1.2,
+        V_th0=0.4,
+        k_T=0.001,
+        m=1.0,
+        alpha=1.3,
+        vth_sigma=0.02,
+    )
+    assert replace(profile, vth_clip_sigma=1.0).vth_delta_clip_bound() == pytest.approx(0.02)
+    assert replace(profile, vth_floor_abs_V=0.35).vth_delta_clip_bound() == pytest.approx(0.05)
+    assert replace(profile, vth_floor_frac=0.9).vth_delta_clip_bound() == pytest.approx(0.04)
+
+    large_sigma = replace(profile, vth_sigma=0.1)
+    assert replace(large_sigma, overdrive_margin_V=0.3).vth_delta_clip_bound() == pytest.approx(0.175)
+
+
+def test_fit_window_tolerances_are_profile_driven() -> None:
+    profile = replace(
+        load_tech_profile("ptm_45nm_hp"),
+        window_tol_below_frac=0.1,
+        window_tol_above_frac=0.2,
+    )
+    with pytest.warns(UserWarning, match="outside the fit window"):
+        profile.validate_operating_point(profile.T_nom_C, 0.72)
+    with pytest.warns(UserWarning, match="outside the fit window"):
+        profile.validate_operating_point(profile.T_nom_C, 1.35)
+
+
 def test_tech_profile_json_roundtrip(tmp_path: Path) -> None:
     profile = TechProfile(
         name="roundtrip_node",
@@ -127,3 +169,14 @@ def test_all_bundled_ptm_presets_load_and_normalize() -> None:
 def test_high_rmse_profile_emits_warning() -> None:
     with pytest.warns(UserWarning, match="RMSE="):
         load_tech_profile("ptm_16nm_lp", allow_unusable=True)
+
+
+def test_default_profile_and_removed_model_switches() -> None:
+    assert DEFAULT_PROFILE == "ptm_45nm_hp"
+    assert "isvlsi2026" not in list_tech_profiles()
+    package_root = Path(__file__).resolve().parents[2] / "pypuf"
+    forbidden = ("scale_bias", "model_variant", "DEFAULT_M", "DEFAULT_ALPHA")
+    for path in package_root.rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        for token in forbidden:
+            assert token not in source, f"{token} remains in {path}"

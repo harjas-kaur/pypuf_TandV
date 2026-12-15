@@ -1,3 +1,5 @@
+> Superseded by [MODEL.md](MODEL.md) for current model behavior.
+
 # Handoff: Per-Stage $V_{\text{th},i}$ Mismatch & Vectorized $S_i(T, V_{\text{DD}})$ Scaling
 
 > **API update:** Use `profile`, `temperature`, and `vdd`; hold the other

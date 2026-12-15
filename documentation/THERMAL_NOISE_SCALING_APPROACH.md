@@ -15,7 +15,7 @@ and keeps it constant across all operating temperatures, supply voltages, and te
 To fix this without adding any new user-facing PUF constructor parameters:
 1. Each `alpha_power_vth` node in `presets.json` stores a node-derived nominal noise susceptibility factor $\kappa_{\text{node}}$ (`noise_scale_nom`, normalized to `ptm_65nm_lp = 1.0`).
 2. `NoisyLTFArray.ltf_eval()` dynamically scales $\sigma_{\text{noise}, 0}$ using $\kappa_{\text{node}}$ and the first-principles CMOS thermal-noise $(T, V_{\text{DD}})$ dependence.
-3. Vanilla mode (`profile=None`) and `isvlsi2026` (`model_variant="legacy_ratio"`) keep `sigma_eff = self.sigma_noise` untouched so upstream `pypuf` and the ISVLSI paper baseline remain exact.
+3. Vanilla mode (no profile or environmental arguments) keeps `sigma_eff = self.sigma_noise` unchanged. An explicit environment without a profile selects `ptm_45nm_hp` and uses its JSON noise parameters.
 
 ---
 
@@ -51,10 +51,10 @@ $$\chi_{\text{node}} = \sqrt{\frac{T_{K,\text{nom}} \cdot \alpha}{C_{\text{gate}
 
 Because `pypuf`'s `noisiness` parameter is a dimensionless multiplier tuned to $\text{LRR} \approx 0.90\text{–}0.98$ at nominal, we normalize $\chi_{\text{node}}$ to the `65nm` literature reference node (`ptm_65nm_lp`):
 $$\kappa_{\text{node}} = \text{noise\_scale\_nom} = \frac{\chi_{\text{node}}}{\chi_{\text{ptm\_65nm\_lp}}}$$
-with `noise_scale_nom = 1.0` for `isvlsi2026`. Older bulk nodes (`180nm`–`90nm`) have $\kappa_{\text{node}} < 1.0$ (larger $C_{\text{gate}}$ and $V_{\text{nom}}$), while scaled HKMG and FinFET nodes (`22nm`–`7nm`) have $\kappa_{\text{node}} > 1.0$ (fewer switching electrons and tighter overdrive).
+with node-specific `noise_scale_nom` values from the profile JSON. Older bulk nodes (`180nm`–`90nm`) have $\kappa_{\text{node}} < 1.0$ (larger $C_{\text{gate}}$ and $V_{\text{nom}}$), while scaled HKMG and FinFET nodes (`22nm`–`7nm`) have $\kappa_{\text{node}} > 1.0$ (fewer switching electrons and tighter overdrive).
 
 ### 3.2 Dynamic Evaluation Formula in `NoisyLTFArray.ltf_eval()`
-For an active `alpha_power_vth` profile, noise uses the configured operating
+For an active profile, noise uses the configured operating
 point $(T_{\text{eff}}, V_{\text{eff}})$. In a one-axis analysis, set the other
 coordinate to its profile nominal value.
 $$\sigma_{\text{eff}}(T_{\text{eff}}, V_{\text{eff}}) = \sigma_{\text{noise}, 0} \cdot \kappa_{\text{node}} \cdot S_{\text{mean}}(T_{\text{eff}}, V_{\text{eff}}) \cdot \sqrt{\frac{T_{K,\text{eff}}}{T_{K,\text{nom}}} \cdot \frac{V_{\text{nom}} (V_{\text{nom}} - V_{\text{th0}})}{V_{\text{eff}} (V_{\text{eff}} - V_{\text{th}}(T_{\text{eff}}))}}$$

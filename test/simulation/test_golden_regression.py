@@ -7,6 +7,7 @@ from golden.scenarios import CHALLENGES, R, build_simulation, _corners
 
 GOLDEN_FILE = Path(__file__).with_name("golden") / "responses.npz"
 PROFILE_GOLDEN_FILE = Path(__file__).with_name("golden") / "responses_profiles_v2.npz"
+DEFAULT_NODE_GOLDEN_FILE = Path(__file__).with_name("golden") / "responses_default_node.npz"
 
 
 def test_golden_responses_match_baseline() -> None:
@@ -17,7 +18,7 @@ def test_golden_responses_match_baseline() -> None:
         expected = {
             label: fixture[f"response_{index:03d}"].copy()
             for index, label in enumerate(labels)
-            if label.split("|")[1] not in {"isvlsi2026", "ptm_65nm_lp", "ptm_16nm_hp"}
+            if label.split("|")[1] == "vanilla" and label.split("|")[3] == "nominal"
         }
 
     if not labels:
@@ -34,12 +35,26 @@ def test_golden_responses_match_baseline() -> None:
         })
 
     for label in labels:
-        if label.split("|")[1] in {"isvlsi2026", "ptm_65nm_lp", "ptm_16nm_hp"}:
+        if label.split("|")[1] != "vanilla" or label.split("|")[3] != "nominal":
             continue
         _assert_golden_response(label, expected[label])
 
     for label in profile_labels:
         _assert_golden_response(label, expected[label])
+
+    assert DEFAULT_NODE_GOLDEN_FILE.is_file(), (
+        "Generate the default-node fixture with make_golden_default_node.py"
+    )
+    with np.load(DEFAULT_NODE_GOLDEN_FILE) as fixture:
+        default_labels = fixture["labels"].tolist()
+        default_skipped = fixture["skipped"].tolist()
+        assert default_labels, f"Default-node fixture is empty; skipped: {default_skipped}"
+        default_expected = {
+            label: fixture[f"response_{index:03d}"].copy()
+            for index, label in enumerate(default_labels)
+        }
+    for label in default_labels:
+        _assert_golden_response(label, default_expected[label])
 
 
 def _assert_golden_response(label: str, expected: np.ndarray) -> None:
@@ -56,10 +71,14 @@ def _assert_golden_response(label: str, expected: np.ndarray) -> None:
             simulation = build_simulation(class_name, config, noisiness)
     else:
         simulation = build_simulation(class_name, config, noisiness)
-    actual = simulation.r_eval(
-        r=R,
-        challenges=CHALLENGES,
-        temperature=temperature,
-        vdd=vdd,
-    ).astype(np.int8)
+    if config == "vanilla":
+        actual = simulation.r_eval(r=R, challenges=CHALLENGES)
+    else:
+        actual = simulation.r_eval(
+            r=R,
+            challenges=CHALLENGES,
+            temperature=temperature,
+            vdd=vdd,
+        )
+    actual = actual.astype(np.int8)
     np.testing.assert_array_equal(actual, expected, err_msg=label)
