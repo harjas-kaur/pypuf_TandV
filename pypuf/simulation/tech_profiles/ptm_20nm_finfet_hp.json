@@ -1,0 +1,79 @@
+{
+  "name": "ptm_20nm_finfet_hp",
+  "source": "ASU PTM-MG HP (20nfet.pm/20pfet.pm)",
+  "architecture": "finfet_hp",
+  "T_nom_C": 25.0,
+  "V_nom": 0.9,
+  "T_min_C": 0.0,
+  "T_max_C": 140.0,
+  "vdd_min": 0.7200000000000001,
+  "vdd_max": 1.08,
+  "V_th0": 0.24860751025681474,
+  "k_T": 0.0008790871761852137,
+  "m": 0.37964209664694154,
+  "alpha": 1.0000000000000002,
+  "rmse_pct": 0.6358710192782776,
+  "max_rel_err_pct": 1.426810179723209,
+  "model_variant": "alpha_power_vth",
+  "vth_sigma": 0.036628,
+  "noise_scale_nom": 1.4961948443312951,
+  "grid": {
+    "temps_C": [
+      0.0,
+      12.5,
+      25.0,
+      40.0,
+      60.0,
+      80.0,
+      100.0,
+      120.0,
+      140.0
+    ],
+    "vdds_V": [
+      0.142,
+      0.235,
+      0.329,
+      0.422,
+      0.516,
+      0.609,
+      0.703,
+      0.72,
+      0.792,
+      0.796,
+      0.864,
+      0.89,
+      0.9,
+      0.936,
+      0.983,
+      1.008,
+      1.077,
+      1.08,
+      1.17
+    ],
+    "n_dense_points": 168,
+    "n_window_voltages": 11,
+    "failed_points": [
+      "T=0.0C,V=0.142V",
+      "T=12.5C,V=0.142V",
+      "T=25.0C,V=0.142V"
+    ]
+  },
+  "fit_window_v": [
+    0.7200000000000001,
+    1.08
+  ],
+  "fit_rmse_window_pct": 0.6358710192782776,
+  "fit_max_window_pct": 1.426810179723209,
+  "fit_rmse_dense_pct": 7.378530209841412,
+  "kT_source": "const_current",
+  "alpha_nmos": 1.217942743705803,
+  "alpha_pmos": 1.1965833572037377,
+  "bounds_hit": [
+    "alpha"
+  ],
+  "temperature_inversion": -1,
+  "extraction_version": 2,
+  "V_th0_dc": 0.19355888801476379,
+  "usable": false,
+  "unusable_reason": "alpha fit is within 1% of a bound"
+}

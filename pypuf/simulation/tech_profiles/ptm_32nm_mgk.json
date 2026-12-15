@@ -1,0 +1,78 @@
+{
+  "name": "ptm_32nm_mgk",
+  "source": "32nm_MGK.pm",
+  "architecture": "bulk_mgk",
+  "T_nom_C": 25.0,
+  "V_nom": 0.9,
+  "T_min_C": 0.0,
+  "T_max_C": 140.0,
+  "vdd_min": 0.7200000000000001,
+  "vdd_max": 1.08,
+  "V_th0": 0.3290191420865293,
+  "k_T": 0.0004897551224387806,
+  "m": 0.3642488171229619,
+  "alpha": 1.0000000000000002,
+  "rmse_pct": 0.5060193310140809,
+  "max_rel_err_pct": 1.5252287651242216,
+  "model_variant": "alpha_power_vth",
+  "vth_sigma": 0.03646,
+  "noise_scale_nom": 1.3888999536668603,
+  "grid": {
+    "temps_C": [
+      0.0,
+      12.5,
+      25.0,
+      40.0,
+      60.0,
+      80.0,
+      100.0,
+      120.0,
+      140.0
+    ],
+    "vdds_V": [
+      0.191,
+      0.28,
+      0.369,
+      0.458,
+      0.547,
+      0.636,
+      0.72,
+      0.725,
+      0.792,
+      0.814,
+      0.864,
+      0.9,
+      0.903,
+      0.936,
+      0.992,
+      1.008,
+      1.08,
+      1.081,
+      1.17
+    ],
+    "n_dense_points": 169,
+    "n_window_voltages": 11,
+    "failed_points": [
+      "T=0.0C,V=0.191V",
+      "T=12.5C,V=0.191V"
+    ]
+  },
+  "fit_window_v": [
+    0.7200000000000001,
+    1.08
+  ],
+  "fit_rmse_window_pct": 0.5060193310140809,
+  "fit_max_window_pct": 1.5252287651242216,
+  "fit_rmse_dense_pct": 26.7943243638986,
+  "kT_source": "card_kt1",
+  "alpha_nmos": 1.0582403647490009,
+  "alpha_pmos": 0.9187786389489387,
+  "bounds_hit": [
+    "alpha"
+  ],
+  "temperature_inversion": 1,
+  "extraction_version": 2,
+  "V_th0_dc": 0.20596148534444897,
+  "usable": false,
+  "unusable_reason": "alpha fit is within 1% of a bound"
+}

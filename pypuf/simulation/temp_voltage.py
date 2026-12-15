@@ -6,6 +6,15 @@ import numpy as np
 
 from .tech_profile import TechProfile, load_tech_profile
 
+DEFAULT_TEMPERATURE = 20.0
+# TODO(Stage 2, issue A3): reconcile the operating default with base.DEFAULT_VDD.
+DEFAULT_VDD = 1.35
+DEFAULT_M = 1.5
+DEFAULT_ALPHA = 1.2
+
+# TODO(Stage 2, issue A3): reconcile with paper nominal point.
+DEFAULT_V_NOM = 1.00
+
 
 class PhysicalFactors:
     """
@@ -17,14 +26,12 @@ class PhysicalFactors:
         self,
         temperature: Optional[float] = None,
         vdd: Optional[float] = None,
-        m: float = 1.5,
-        alpha: float = 1.2,
-        Tfactor: bool = False,
-        Vfactor: bool = False,
+        m: float = DEFAULT_M,
+        alpha: float = DEFAULT_ALPHA,
         V_th0: Optional[float] = None,
         k_T: float = 0.0,
-        T_nom_C: float = 20.0,
-        V_nom: float = 1.00,
+        T_nom_C: float = DEFAULT_TEMPERATURE,
+        V_nom: float = DEFAULT_V_NOM,
         profile: Optional[Union[str, Path, TechProfile]] = None,
     ):
         """
@@ -38,17 +45,14 @@ class PhysicalFactors:
         vdd : float, optional
             Supply voltage in volts (defaults to profile V_nom, or 1.35 if profile is None)
 
+        For no-profile calculations, ``V_nom`` defaults to 1.00 V;
+        this is intentionally distinct from the default operating ``vdd``.
+
         m : float
             Temperature mobility exponent
 
         alpha : float
             Velocity saturation index
-
-        Tfactor : bool
-            Enable temperature scaling
-
-        Vfactor : bool
-            Enable voltage scaling
 
         V_th0 : float, optional
             Nominal threshold voltage at T_nom_C (enables Eq. 2 with V_th(T) when set)
@@ -85,8 +89,8 @@ class PhysicalFactors:
             self.T_nom_C = self._profile.T_nom_C
             self.V_nom = self._profile.V_nom
         else:
-            eff_temp = 20.0 if temperature is None else float(temperature)
-            eff_vdd = 1.35 if vdd is None else float(vdd)
+            eff_temp = DEFAULT_TEMPERATURE if temperature is None else float(temperature)
+            eff_vdd = DEFAULT_VDD if vdd is None else float(vdd)
 
             if not math.isfinite(eff_temp) or not (0 <= eff_temp <= 150):
                 raise ValueError("Temperature should be between 0°C and 150°C.")
@@ -114,25 +118,18 @@ class PhysicalFactors:
             self.T_nom_C = T_nom_C
             self.V_nom = V_nom
 
-        self.Tfactor = Tfactor
-        self.Vfactor = Vfactor
-
     @classmethod
     def from_profile(
         cls,
         profile: Union[str, Path, TechProfile],
         temperature: Optional[float] = None,
         vdd: Optional[float] = None,
-        Tfactor: bool = True,
-        Vfactor: bool = True,
     ) -> "PhysicalFactors":
         """Construct PhysicalFactors from a TechProfile preset or file."""
         loaded = profile if isinstance(profile, TechProfile) else load_tech_profile(profile)
         return cls(
             temperature=loaded.T_nom_C if temperature is None else temperature,
             vdd=loaded.V_nom if vdd is None else vdd,
-            Tfactor=Tfactor,
-            Vfactor=Vfactor,
             profile=loaded,
         )
 
@@ -142,74 +139,45 @@ class PhysicalFactors:
         v_th0 = 0.0 if self.V_th0 is None else self.V_th0
         return float(v_th0 - self.k_T * (t - self.T_nom_C))
 
-
-    def get_alpha(self, t: float, v: float) -> float:
-        """
-        First-order Taylor approximation of alpha(T, Vdd)
-        around nominal operating point.
-
-        alpha(T, V) ≈ alpha_ref
-                    + k_T * (T - T_ref)
-                    + k_V * (V - V_nom)
-        """
-
-        # Default coefficients
-        alpha_ref = self.alpha
-        k_T = 0.0005
-        k_V = 0.01
-
-        delta_T = t - self.T_nom_C
-        delta_V = v - self.V_nom
-
-        alpha = alpha_ref + k_T * delta_T + k_V * delta_V
-
-        return alpha
-
-
     def temperature_dependencies(self) -> float:
         """
         Computes delay scaling due to temperature (with voltage held at V_nom).
         """
-        return self.process(Tfactor=True, Vfactor=False)
+        return self._process(self.temperature, self.V_nom)
 
     def voltage_dependencies(self) -> float:
         """
         Computes delay scaling due to supply voltage (with temperature held at T_nom_C).
         """
-        return self.process(Tfactor=False, Vfactor=True)
+        return self._process(self.T_nom_C, self.vdd)
 
-    def process(self, Tfactor: bool, Vfactor: bool) -> float:
+    def process(self) -> float:
         """
         Returns combined delay scaling due to temperature and voltage.
         """
+        return self._process(self.temperature, self.vdd)
+
+    def _process(self, temperature: float, vdd: float) -> float:
         if self._profile is not None:
             return self._profile.scaling_factor(
-                temperature=self.temperature,
-                vdd=self.vdd,
-                Tfactor=Tfactor,
-                Vfactor=Vfactor,
+                temperature=temperature,
+                vdd=vdd,
             )
 
-        if not Tfactor and not Vfactor:
-            return 1.0
-
-        eff_t = self.temperature if Tfactor else self.T_nom_C
-        eff_v = self.vdd if Vfactor else self.V_nom
-
         T_nom_K = self.T_nom_C + 273.15
-        current_T_K = eff_t + 273.15
+        current_T_K = temperature + 273.15
         temp_term = float(np.power(current_T_K / T_nom_K, self.m))
 
         if self.V_th0 is None:
-            volt_term = float(np.power(eff_v / self.V_nom, self.alpha))
+            volt_term = float(np.power(vdd / self.V_nom, self.alpha))
             if volt_term == 0:
                 return float("inf")
             return temp_term / volt_term
 
-        v_th_t = self.v_th(eff_t)
-        if eff_v <= v_th_t:
+        v_th_t = self.v_th(temperature)
+        if vdd <= v_th_t:
             raise ValueError("VDD must exceed V_th(T) in super-threshold Alpha-Power Law mode.")
-        volt_term = (eff_v / self.V_nom) * float(
-            np.power((self.V_nom - self.V_th0) / (eff_v - v_th_t), self.alpha)
+        volt_term = (vdd / self.V_nom) * float(
+            np.power((self.V_nom - self.V_th0) / (vdd - v_th_t), self.alpha)
         )
         return temp_term * volt_term

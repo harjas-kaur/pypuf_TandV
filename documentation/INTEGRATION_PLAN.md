@@ -1,7 +1,14 @@
+> **STATUS: SUPERSEDED**
+>
+> The environment API is `profile`, `temperature`, and `vdd`, with `m` and
+> `alpha` available for no-profile calculations. Use the profile nominal
+> coordinate for one-axis analyses; use `r_eval()` for temporary overrides.
+> See `MIGRATION.md` for updates to older calls.
+
 # Integration Plan: `TechProfile` PTM Scaling in `pypuf`
 
 ## Goal
-Simplify and integrate the extracted ASU PTM `TechProfile` presets (`180nm`–`16nm`) into `pypuf.simulation` so users specify `(profile, temperature, vdd)` cleanly—removing `T_factor` and `V_factor`—while preserving ideal (`profile=None`) behavior and per-call `eval()` / `r_eval()` corner overrides.
+Integrate the extracted ASU PTM `TechProfile` presets (`180nm`–`16nm`) into `pypuf.simulation` so users specify `(profile, temperature, vdd)` cleanly while preserving ideal (`profile=None`) behavior and per-call `r_eval()` corner overrides.
 
 ---
 
@@ -17,11 +24,11 @@ Simplify and integrate the extracted ASU PTM `TechProfile` presets (`180nm`–`1
 - **File**: [`pypuf/simulation/base.py`](file:///home/Harjas/pypuf_TandV/pypuf/simulation/base.py)
 - **Changes**:
   1. **`Simulation.eval` / `Simulation.r_eval` (lines 44–98)**:
-     - Replace `(temperature, vdd, T_factor, V_factor)` override arguments with `(temperature: Optional[float] = None, vdd: Optional[float] = None, profile: Optional[Union[str, TechProfile]] = None)`.
+     - Use `(temperature: Optional[float] = None, vdd: Optional[float] = None, profile: Optional[Union[str, TechProfile]] = None)` for temporary overrides.
      - Save/restore `self.temperature`, `self.vdd`, and `self._profile` (and `self.profile`) in a `try ... finally` block so enrollment at nominal `(T_nom_C, V_nom)` and stressed evaluation on the same PUF instance work seamlessly.
      - Add optional `temperature`, `vdd`, `profile` overrides to `eval(...)` as well (or route through the same context helper) so users don't only get overrides in `r_eval(...)`.
   2. **`LTFArray.__init__` & `NoisyLTFArray.__init__` (lines 323–355, 520–540)**:
-     - Remove `T_factor`, `V_factor`, `m`, and `alpha` parameters from PUF constructors.
+     - Keep `m` and `alpha` available for no-profile calculations.
      - Add `profile: Optional[Union[str, TechProfile]] = None`, `temperature: Optional[float] = None`, `vdd: Optional[float] = None`.
      - If `profile is not None`: load `self._profile = load_tech_profile(profile)` once at init, and default `temperature` / `vdd` if `None` to `self._profile.T_nom_C` / `self._profile.V_nom`.
      - Keep `scale_bias: bool = False`.
@@ -29,7 +36,7 @@ Simplify and integrate the extracted ASU PTM `TechProfile` presets (`180nm`–`1
      - If `self._profile is None`: `scaling_factor = 1.0` (ideal case).
      - Else: resolve `eff_t = self._profile.T_nom_C if self.temperature is None else self.temperature` and `eff_v = self._profile.V_nom if self.vdd is None else self.vdd`, and compute `scaling_factor = self._profile.scaling_factor(eff_t, eff_v)` (which enforces `T_min_C <= T <= T_max_C`, `vdd_min <= vdd <= vdd_max`, and `vdd > V_th(T)`).
   4. **`LTFArray.normal_weights` (line 313)**:
-     - Remove unused `T_factor`, `V_factor`, `temperature`, `vdd` keyword arguments.
+     - Keep weight generation independent of environment settings.
 
 ---
 
@@ -38,7 +45,7 @@ Simplify and integrate the extracted ASU PTM `TechProfile` presets (`180nm`–`1
 - **Changes**:
   - Update all classes (`SimulationMajorityLTFArray`, `XORArbiterPUF`, `ArbiterPUF`, `LightweightSecurePUF`, `PermutationPUF`, `FeedForwardArbiterPUF`, `XORFeedForwardArbiterPUF`, `InterposePUF`, `RandomTransformationPUF`, and any helper/composite classes) to:
     - Accept `profile: Optional[Union[str, TechProfile]] = None`, `temperature: Optional[float] = None`, `vdd: Optional[float] = None`.
-    - Remove `m`, `alpha`, `T_factor`, `V_factor` parameters and all legacy `temperature != 20` / `vdd != 1.35` auto-detection blocks.
+    - Keep `m` and `alpha` for no-profile calculations and remove legacy default-value auto-detection.
     - Forward `profile=profile, temperature=temperature, vdd=vdd` cleanly to `super().__init__(...)`.
 
 ---

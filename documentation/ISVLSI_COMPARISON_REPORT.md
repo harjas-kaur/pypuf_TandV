@@ -1,3 +1,5 @@
+> **STATUS: Historical results; numbers predate the T/Vdd-dependent noise model and will be regenerated.**
+
 # ISVLSI Paper Experiments & Performance Comparison (`pypuf_TandV` vs `pypuf-temp`)
 ## Environment & Caveats
 - **Python**: `/home/Harjas/pypuf_TandV/.venv/bin/python` (`numpy 2.5.5`, `scipy 1.18.1`, `matplotlib 3.11.2`).

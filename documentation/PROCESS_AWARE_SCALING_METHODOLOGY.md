@@ -18,20 +18,33 @@ where:
   $$V_{\text{th}}(T) = V_{\text{th0}} - k_T \cdot (T - T_{\text{nom},C}), \qquad V_{\text{th}}(T_{\text{nom}}) = V_{\text{th0}}$$
 - At the nominal operating point $(T_{\text{nom},C}, V_{\text{nom}})$, both terms equal $1.0$, yielding $S(T_{\text{nom},C}, V_{\text{nom}}) = 1.0$.
 
-### 1.2 Factor Gating (`T_factor` and `V_factor`)
+### 1.2 One-Axis Analysis
 
-- **Vanilla mode** (`T_factor=False` and `V_factor=False`, or no `profile`, `temperature`, `vdd`, or factors specified): scaling is disabled and $S = 1.0$.
-- **Voltage-only** (`T_factor=False`, `V_factor=True`): $T_{\text{eff}}$ is pinned to $T_{\text{nom},C}$ (temperature term $= 1.0$).
-- **Temperature-only** (`T_factor=True`, `V_factor=False`): $V_{\text{eff}}$ is pinned to $V_{\text{nom}}$ (voltage term $= 1.0$).
-- **Legacy fallback (`legacy_ratio` / `profile=None`)**: When no `TechProfile` is supplied (or `profile="isvlsi2026"` is selected), $V_{\text{th0}}$ is omitted/$0$ and scaling reduces to:
-  $$S(T, V_{\text{DD}}) = \frac{(T_K / T_{K,\text{nom}})^m}{(V_{\text{DD}} / V_{\text{nom}})^\alpha}$$
+The scaling formula always uses both supplied operating coordinates. For a
+temperature-only analysis, set `vdd` to `profile.V_nom`; for a voltage-only
+analysis, set `temperature` to `profile.T_nom_C`. These are equivalent to
+holding the other coordinate at its nominal value, including the temperature
+dependence of threshold voltage. With no profile or operating coordinates, the
+simulation remains ideal and uses $S = 1.0$.
+
+For manual no-profile calculations, omitted coordinates use the established
+defaults. `PhysicalFactors.temperature_dependencies()` and
+`PhysicalFactors.voltage_dependencies()` provide one-axis analyses using the
+corresponding nominal coordinate.
+
+  > **NOTE:** The implemented `legacy_ratio` form differs from Eq. (2) at $V_{\text{th}}=0$, $(V/V_n)^{1-\alpha}$. Reconciliation is tracked as issue A3.
 
 ### 1.3 Operating-Point Domain Validation
 
 Before computing $S(T, V_{\text{DD}})$, `TechProfile.validate_operating_point(T, V)` enforces:
 1. `T` and `V` are finite and $T > -273.15^\circ\text{C}$,
-2. $T \in [T_{\min,C}, T_{\max,C}]$ and $V_{\text{DD}} \in [\text{vdd}_{\min}, \text{vdd}_{\max}]$,
+2. $T \in [T_{\min,C}, T_{\max,C}]$ and, for v2 profiles, uses `fit_window_v` as the calibrated voltage interval,
 3. Strictly super-threshold operation: $V_{\text{DD}} > V_{\text{th}}(T)$ and $V_{\text{nom}} > V_{\text{th0}}$.
+
+For a v2 profile, voltage below `lo - 0.05*V_nom` or above
+`hi + 0.10*V_nom` raises `ValueError`; smaller excursions outside
+`fit_window_v=[lo, hi]` emit `UserWarning`. Profiles without a v2 window retain
+the legacy `vdd_min`/`vdd_max` checks. Temperature validation is unchanged.
 
 ### 1.4 Effect on PUF Evaluation & Characteristic GRR V-Shape
 
@@ -52,14 +65,32 @@ The bundled library (`presets.json` and individual `ptm_*.json` files for 18 ASU
 | JSON Field | Role in Simulation |
 | :--- | :--- |
 | `T_nom_C`, `V_nom` | Nominal temperature ($25.0^\circ\text{C}$ for PTM nodes) and supply voltage (e.g., $1.8\,\text{V}$ at `180nm`, $1.1\,\text{V}$ at `65nm_lp`, $0.7\,\text{V}$ at `16nm_hp`). Used for normalization and as defaults when `temperature` or `vdd` is omitted. |
-| `V_th0`, `k_T` | Nominal threshold voltage at $T_{\text{nom},C}$ and linear thermal coefficient $\text{d}V_{\text{th}}/\text{d}T$ ($\text{V/K}$) in $V_{\text{th}}(T) = V_{\text{th0}} - k_T(T - T_{\text{nom},C})$. |
+| `V_th0`, `k_T` | Delay-fit effective threshold at $T_{\text{nom},C}$ and linear thermal coefficient in $V_{\text{th}}(T) = V_{\text{th0}} - k_T(T - T_{\text{nom},C})$. `V_th0_dc` separately stores the constant-current threshold reference. |
 | `m`, `alpha` | Fitted temperature mobility exponent ($m$) and velocity saturation index ($\alpha$) for Eq. (2). |
-| `T_min_C`, `T_max_C`, `vdd_min`, `vdd_max` | Valid calibrated temperature ($0\text{–}140^\circ\text{C}$) and super-threshold supply voltage bounds enforced by `validate_operating_point`. |
+| `T_min_C`, `T_max_C`, `fit_window_v` | Valid temperature and fitted voltage domain. The window replaces `vdd_min`/`vdd_max` for v2 runtime checks. |
+| `fit_rmse_window_pct`, `fit_rmse_dense_pct`, `bounds_hit` | Fit quality in the supported window and across the diagnostic grid, plus parameters close to fit bounds. |
+| `kT_source`, `usable`, `unusable_reason` | Traceable card-coefficient or constant-current kT source, and loader eligibility. |
+| `vth_sigma`, `noise_scale_nom` | Existing Stage 1.5 device-mismatch and nominal-noise calibrations; the v2 extraction preserves both. |
 | `model_variant` | `"alpha_power_vth"` for all 18 PTM nodes (full Eq. (2) with $V_{\text{th}}(T)$) or `"legacy_ratio"` for `"isvlsi2026"`. |
 | `rmse_pct`, `max_rel_err_pct` | SPICE-to-model fit error metrics (`load_tech_profile` issues a `UserWarning` if `rmse_pct > 5.0%`). |
 | `name`, `source`, `architecture`, `grid` | Profile identifier, source `.pm` card, technology flavor (`bulk_hp`, `bulk_lp`, `bulk_mgk`), and calibration $(T, V_{\text{DD}})$ grid. |
 
-*(For details on how these parameters were extracted from ASU PTM SPICE cards via `ngspice` DC $V_{\text{th}}$ sweeps and 5-stage FO4 transient delay sweeps, see `docs/PTM_EXTRACTION_METHODOLOGY.md`.)*
+*(For details on how these parameters were extracted from ASU PTM SPICE cards via `ngspice` DC $V_{\text{th}}$ sweeps and 5-stage FO4 transient delay sweeps, see `documentation/PTM_EXTRACTION_METHODOLOGY.md`.)*
+
+### 2.1 Per-stage threshold mismatch and clipping
+
+When `vth_sigma > 0`, `LTFArray` draws its per-stage Gaussian threshold
+offsets once using the existing seeded RNG procedure, then clips each offset
+to
+
+$$|\Delta V_{\text{th}}| \le \min\left(3\sigma,\ V_{\text{th0}}-\max(0.1,\ 0.3V_{\text{th0}}),\ V_{\text{lo}}-\max_T V_{\text{th}}(T)-0.15\right).$$
+
+The lower bound keeps each nominal stage threshold above
+`max(0.1 V, 0.3*V_th0)`. The upper headroom preserves at least 0.15 V
+overdrive at the lowest calibrated voltage and hottest threshold. If the clip
+bound is below one sigma, construction emits a warning with the observed
+fraction of devices clipped. No-profile and zero-`vth_sigma` cases draw no
+threshold offsets.
 
 ---
 
@@ -67,14 +98,13 @@ The bundled library (`presets.json` and individual `ptm_*.json` files for 18 ASU
 
 ### 3.1 Construction-Time Resolution (`_resolve_env_config` in `pypuf/simulation/base.py`)
 
-All PUF constructors and `LTFArray` route `(profile, temperature, vdd, m, alpha, T_factor, V_factor)` through `_resolve_env_config(...)`:
-1. **Vanilla mode** (`profile`, `temperature`, `vdd` all `None` and `T_factor`, `V_factor` not truthy):
-   - Sets `T_factor=False`, `V_factor=False`, `profile=None`, `temperature=None`, `vdd=None`.
+All PUF constructors and `LTFArray` route `(profile, temperature, vdd, m, alpha)` through `_resolve_env_config(...)`:
+1. **Vanilla mode** (`profile`, `temperature`, and `vdd` all `None`):
+   - Sets `profile=None`, `temperature=None`, and `vdd=None`.
    - `ltf_eval` evaluates with `scaling_factor = 1.0`, matching original `pypuf`.
-2. **Process-aware / Environmental mode** (any of `profile`, `temperature`, `vdd`, `T_factor`, `V_factor` is provided):
-   - Defaults both `T_factor` and `V_factor` to `True` (unless explicitly passed as `False`).
+2. **Process-aware / Environmental mode** (a `profile`, `temperature`, or `vdd` is provided):
    - If `profile` is given (preset name, JSON path, or `TechProfile` instance):
-     - Loads via `load_tech_profile(profile)`.
+     - Loads via `load_tech_profile(profile)`; `usable=false` presets require the explicit `allow_unusable=True` loader override.
      - Defaults omitted `temperature` to `profile.T_nom_C` and omitted `vdd` to `profile.V_nom`.
      - Overrides `m` and `alpha` with `profile.m` and `profile.alpha`.
      - Validates the operating point via `profile.validate_operating_point(...)`.
@@ -84,19 +114,19 @@ All PUF constructors and `LTFArray` route `(profile, temperature, vdd, m, alpha,
 ### 3.2 Propagation Across All 8 Arbiter-Family PUFs (`pypuf/simulation/delay.py`)
 
 - **Direct `NoisyLTFArray` subclasses** (`ArbiterPUF`, `XORArbiterPUF`, `LightweightSecurePUF`, `RandomTransformationPUF`, `PermutationPUF`, plus `SimulationMajorityLTFArray`):
-  Forward `(temperature, vdd, m, alpha, T_factor, V_factor, profile)` to `super().__init__(...)` → `NoisyLTFArray` → `LTFArray`.
-  - `XORArbiterPUF.chain(idx)` forwards `self`'s stored environmental attributes (including `_profile`) into the returned single-chain `LTFArray`.
+  Forward `(temperature, vdd, m, alpha, profile)` to `super().__init__(...)` → `NoisyLTFArray` → `LTFArray`.
+  - `XORArbiterPUF.chain(idx)` forwards `self`'s stored environmental attributes into the returned single-chain `LTFArray`.
 - **Multi-section / Composite PUFs**:
-  - `FeedForwardArbiterPUF`: Resolves config in `super().__init__` and passes stored environmental attributes (`temperature`, `vdd`, `m`, `alpha`, `T_factor`, `V_factor`, `scale_bias`, `_profile`) into each section's temporary `NoisyLTFArray` inside `val()`.
+  - `FeedForwardArbiterPUF`: Resolves config in `super().__init__` and passes stored environmental attributes (`temperature`, `vdd`, `m`, `alpha`, `scale_bias`, `profile`) into each section's temporary `NoisyLTFArray` inside `val()`.
   - `XORFeedForwardArbiterPUF` (subclass of `XORPUF`): Resolves config once via `_resolve_env_config` and passes all resolved fields to each of the `k` child `FeedForwardArbiterPUF` instances.
   - `InterposePUF` (subclass of `Simulation`): Resolves config once via `_resolve_env_config` and passes all resolved fields to both `self.up` and `self.down` `XORArbiterPUF` instances.
 
 ### 3.3 Evaluation & Temporary Overrides (`ltf_eval` and `Simulation.r_eval`)
 
 - **`eval(challenges)`**: `LTFArray.ltf_eval()` computes `scaling_factor` from `self._profile.scaling_factor(...)` (or `PhysicalFactors` / `1.0`), scales `weight_array[:, :-1]`, computes `einsum('ji,...ji->...j', scaled_weights, sub_challenges)`, adds `bias`, and (`NoisyLTFArray`) adds Gaussian noise.
-- **`r_eval(r, challenges, temperature=..., vdd=..., T_factor=..., V_factor=..., profile=...)`**:
+- **`r_eval(r, challenges, temperature=..., vdd=..., profile=...)`**:
   - `Simulation._temporary_env()` gathers all affected simulation objects via `_env_targets()` (recursing into `XORPUF.simulations` and `InterposePUF.up`/`down`).
-  - Saves existing `_profile`, `profile`, `temperature`, `vdd`, `m`, `alpha`, `T_factor`, and `V_factor` attributes, applies temporary overrides (defaulting omitted `T`/`V` to the profile's nominal values and enabling `T_factor=True, V_factor=True`), runs `r` evaluations, and restores original attributes in a `finally:` block.
+  - Saves existing environmental attributes, applies temporary overrides (defaulting omitted `T`/`V` to the profile's nominal values), runs `r` evaluations, and restores original attributes in a `finally:` block.
 
 ---
 

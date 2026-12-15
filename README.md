@@ -110,7 +110,7 @@ from pypuf.simulation.temp_voltage import PhysicalFactors
 
 # Compute the Alpha-Power Law delay-scaling factor at 85°C, 0.9V
 pf = PhysicalFactors(temperature=85.0, vdd=0.9)
-scale = pf.process(Tfactor=True, Vfactor=True)
+scale = pf.process()
 
 # Instantiate an environment-aware Arbiter PUF and evaluate challenges
 puf = ArbiterPUF(n=64, seed=1, noisiness=0.05, temperature=85.0, vdd=0.9)
@@ -118,8 +118,40 @@ challenges = random_inputs(n=64, N=10, seed=42)
 responses = puf.eval(challenges)
 ```
 
-For fuller worked examples and notebooks reproducing the paper's experiments, see
-[pypuf-temp](https://github.com/harjas-kaur/pypuf-temp).
+`eval(challenges)` uses the environment configured on the PUF instance and
+accepts no environment overrides. Use `puf.r_eval(..., temperature=..., vdd=...)`
+for temporary environment overrides that are restored after evaluation.
+
+The paper's experiment code and notebooks live in the
+[pypuf-temp repository](https://github.com/harjas-kaur/pypuf-temp), tag
+[`v2.0.0`](https://github.com/harjas-kaur/pypuf-temp/tree/v2.0.0).
+
+## Technology Profiles
+
+Bundled v2 PTM profiles record effective Eq. (2) parameters (`V_th0`, `k_T`,
+`m`, and `alpha`), the fitted `fit_window_v`, window and dense-grid errors,
+`bounds_hit`, `kT_source`, usability metadata, and the existing
+`vth_sigma`/`noise_scale_nom` variation calibrations. `V_th0` is delay-fit
+effective threshold; `V_th0_dc` separately records the constant-current
+reference. These are topology-specific fits to a generic FO4 inverter-chain
+proxy, not standard-cell timing models.
+
+For profiles with a fit window, voltages within 5% of `V_nom` below its lower
+edge or 10% above its upper edge emit `UserWarning`; farther excursions raise
+`ValueError`. Temperature limits and positive-overdrive checks also apply.
+Profiles marked `usable=false` are rejected by `load_tech_profile` unless
+`allow_unusable=True` is explicitly supplied. Legacy profiles without
+`fit_window_v` retain their `vdd_min`/`vdd_max` checks.
+
+```python
+from pypuf.simulation import ArbiterPUF
+from pypuf.simulation.tech_profile import load_tech_profile
+
+profile = load_tech_profile("ptm_65nm_lp")
+puf = ArbiterPUF(n=64, seed=1, profile=profile)
+```
+
+For custom model cards, see [PTM extraction and custom PDK use](documentation/PTM_EXTRACTION_METHODOLOGY.md#9-using-your-own-pdk).
 
 ## Repository Structure
 

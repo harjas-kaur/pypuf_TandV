@@ -11,14 +11,14 @@
 **Spec:** Approved two-phase fix-and-port design from the brainstorming session.
 
 ## Global Constraints
-- Preserve backward compatibility with upstream `pypuf` APIs when `temperature=None` and `vdd=None` (`T_factor=False`, `V_factor=False`).
+- Preserve ideal upstream behavior when no profile, temperature, or voltage is configured.
 - Do not copy heavy paper artifacts (`.png`, `.csv`, `.ipynb`) into `/home/Harjas/pypuf_TandV`.
 - Keep all test assertions deterministic (fixed `seed`s, no flaky random thresholds).
 
 ## Review Focus
 - Default `LTFArray(weight_array, transform='id', bias=...)` without `temperature`/`vdd` must not raise `TypeError` in `PhysicalFactors`.
-- `LTFArray.normal_weights(n=..., k=..., seed=...)` must work without requiring `T_factor`, `V_factor`, `temperature`, or `vdd`.
-- `PhysicalFactors.process(Tfactor=True, Vfactor=False)` must isolate temperature scaling without dividing by `(vdd / V_nom) ** alpha`.
+- `LTFArray.normal_weights(n=..., k=..., seed=...)` must work independently of environment settings.
+- `PhysicalFactors.temperature_dependencies()` must analyze temperature with voltage held at nominal.
 - Out-of-range inputs (`temperature < 0` or `> 150`, `vdd < 0.5` or `> 5.0`) must raise `ValueError`, and `USE_CASE/verify_reliability_plot.py` must sweep valid ranges.
 - Nominal operating point (`T_nom_C`, `V_nom`) must match between `PhysicalFactors` and `README.md`.
 
@@ -58,8 +58,8 @@ Expected: Baseline output showing current metric behavior / any errors.
 - Test: `/home/Harjas/pypuf_TandV/test/simulation/test_delay.py`
 
 **Interfaces:**
-- Produces: `LTFArray.normal_weights(cls, n: int, k: int, seed: int, mu: float = 0, sigma: float = 1, *, T_factor: bool = False, V_factor: bool = False, temperature: Optional[float] = None, vdd: Optional[float] = None) -> ndarray`
-- Produces: `LTFArray.ltf_eval(self, sub_challenges: ndarray) -> ndarray` skipping `PhysicalFactors` when `not (self.T_factor or self.V_factor)` or when both `temperature` and `vdd` are `None`.
+- Produces: `LTFArray.normal_weights(cls, n: int, k: int, seed: int, mu: float = 0, sigma: float = 1) -> ndarray`
+- Produces: `LTFArray.ltf_eval(self, sub_challenges: ndarray) -> ndarray` applying scaling from the configured coordinates or ideal scaling in the unconfigured mode.
 
 - [ ] **Step 1: Verify existing failing tests**
 
@@ -68,7 +68,7 @@ Expected: `test_ltf` and `test_ff_degenerated` FAIL.
 
 - [ ] **Step 2: Update `LTFArray.normal_weights` and `LTFArray.ltf_eval` in `pypuf/simulation/base.py`**
 
-Give `normal_weights` keyword-only environmental arguments sensible defaults (`T_factor: bool = False, V_factor: bool = False, temperature: Optional[float] = None, vdd: Optional[float] = None`), and in `ltf_eval` compute `scaling_factor = 1.0` whenever `not self.T_factor and not self.V_factor` (or fall back to nominal `20°C` / `1.35V` only if one factor is enabled and the other coordinate is `None`).
+Keep `normal_weights` independent of environmental arguments, and in `ltf_eval` compute `scaling_factor = 1.0` when the environment is unconfigured.
 
 - [ ] **Step 3: Run `pytest` to verify all existing `test/` tests pass**
 
@@ -85,7 +85,7 @@ Expected: All tests in `test/simulation/test_base.py` and `test/simulation/test_
 
 **Interfaces:**
 - Consumes: `PhysicalFactors` from `pypuf/simulation/temp_voltage.py`.
-- Produces: Verified `PhysicalFactors.temperature_dependencies()`, `voltage_dependencies()`, and `process(Tfactor, Vfactor)` with `test_temp_voltage.py`.
+- Produces: Verified `PhysicalFactors.temperature_dependencies()`, `voltage_dependencies()`, and `process()` with `test_temp_voltage.py`.
 
 - [ ] **Step 1: Write failing unit tests in `test/simulation/test_temp_voltage.py`**
 
@@ -99,16 +99,16 @@ from pypuf.metrics import reliability
 def test_temperature_only_ignores_vdd() -> None:
     pf_low_v = PhysicalFactors(temperature=80.0, vdd=0.8)
     pf_high_v = PhysicalFactors(temperature=80.0, vdd=2.5)
-    assert pf_low_v.process(Tfactor=True, Vfactor=False) == pytest.approx(
-        pf_high_v.process(Tfactor=True, Vfactor=False)
+    assert pf_low_v.temperature_dependencies() == pytest.approx(
+        pf_high_v.temperature_dependencies()
     )
 
 
 def test_voltage_only_ignores_temperature() -> None:
     pf_cold = PhysicalFactors(temperature=5.0, vdd=1.5)
     pf_hot = PhysicalFactors(temperature=120.0, vdd=1.5)
-    assert pf_cold.process(Tfactor=False, Vfactor=True) == pytest.approx(
-        pf_hot.process(Tfactor=False, Vfactor=True)
+    assert pf_cold.voltage_dependencies() == pytest.approx(
+        pf_hot.voltage_dependencies()
     )
 
 

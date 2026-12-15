@@ -1,19 +1,10 @@
+from dataclasses import replace
 from pathlib import Path
+import warnings
 
 import pytest
 
 from pypuf.simulation.tech_profile import TechProfile, list_tech_profiles, load_tech_profile
-from pypuf.simulation.temp_voltage import PhysicalFactors
-
-
-def test_builtin_isvlsi2026_profile_matches_legacy_physical_factors() -> None:
-    assert "isvlsi2026" in list_tech_profiles()
-    profile = load_tech_profile("isvlsi2026")
-    pf_legacy = PhysicalFactors(temperature=85.0, vdd=1.4, Tfactor=True, Vfactor=True)
-    pf_profile = PhysicalFactors.from_profile(profile, temperature=85.0, vdd=1.4)
-    assert pf_profile.process(True, True) == pytest.approx(pf_legacy.process(True, True))
-    assert pf_profile.process(True, False) == pytest.approx(pf_legacy.process(True, False))
-    assert pf_profile.process(False, True) == pytest.approx(pf_legacy.process(False, True))
 
 
 def test_alpha_power_vth_nominal_and_temperature_inversion() -> None:
@@ -65,6 +56,19 @@ def test_alpha_power_vth_rejects_subthreshold_vdd() -> None:
         profile.validate_operating_point(temperature=25.0, vdd=0.40)
 
 
+def test_fit_window_warns_on_small_excursion_and_rejects_large_excursion() -> None:
+    profile = replace(
+        load_tech_profile("ptm_65nm_lp"),
+        fit_window_v=[0.88, 1.32],
+    )
+    with pytest.warns(UserWarning, match="outside the fit window"):
+        profile.scaling_factor(profile.T_nom_C, 0.86)
+    with pytest.raises(ValueError, match=r"profile 'ptm_65nm_lp'.*fit window \[0.880, 1.320\]V"):
+        profile.scaling_factor(profile.T_nom_C, 0.82)
+    with pytest.raises(ValueError, match=r"profile 'ptm_65nm_lp'.*fit window \[0.880, 1.320\]V"):
+        profile.scaling_factor(profile.T_nom_C, 1.44)
+
+
 def test_tech_profile_json_roundtrip(tmp_path: Path) -> None:
     profile = TechProfile(
         name="roundtrip_node",
@@ -90,7 +94,6 @@ def test_tech_profile_json_roundtrip(tmp_path: Path) -> None:
 
 def test_all_bundled_ptm_presets_load_and_normalize() -> None:
     expected = {
-        "isvlsi2026",
         "ptm_180nm_bulk",
         "ptm_130nm_bulk",
         "ptm_90nm_bulk",
@@ -112,10 +115,15 @@ def test_all_bundled_ptm_presets_load_and_normalize() -> None:
     }
     assert expected.issubset(set(list_tech_profiles()))
     for name in expected:
-        profile = load_tech_profile(name)
-        assert profile.scaling_factor(profile.T_nom_C, profile.V_nom) == pytest.approx(1.0)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)
+            profile = load_tech_profile(name, allow_unusable=True)
+            assert profile.scaling_factor(profile.T_nom_C, profile.V_nom) == pytest.approx(1.0)
+
+    with pytest.raises(ValueError, match="is unusable"):
+        load_tech_profile("ptm_130nm_bulk")
 
 
 def test_high_rmse_profile_emits_warning() -> None:
     with pytest.warns(UserWarning, match="RMSE="):
-        load_tech_profile("ptm_16nm_lp")
+        load_tech_profile("ptm_16nm_lp", allow_unusable=True)

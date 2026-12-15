@@ -5,7 +5,15 @@ import numpy as np
 from numpy import sign, sum as np_sum, concatenate, ndarray, transpose, broadcast_to, swapaxes, array, copy
 from numpy.random import default_rng, RandomState
 
-from .base import Simulation, NoisyLTFArray, LTFArray, XORPUF, _resolve_env_config
+from .base import (
+    DEFAULT_ALPHA,
+    DEFAULT_M,
+    Simulation,
+    NoisyLTFArray,
+    LTFArray,
+    XORPUF,
+    _resolve_env_config,
+)
 from .tech_profile import TechProfile
 
 
@@ -17,13 +25,14 @@ class SimulationMajorityLTFArray(NoisyLTFArray):
     in order to mitigate the impact of noise to the responses. With this class
     it is possible to simulate quite stable huge PUF systems.
     This class can be used as PUF simulation in order to generate a trainingset.
+    Its inherited noisy LTF evaluation draws noise before the additional
+    per-vote noise used by majority voting.
     """
 
     def __init__(self, weight_array: ndarray, transform: Union[Callable, str], combiner: Union[Callable, str],
                  sigma_noise: float, seed: int, vote_count: int = 1, bias: ndarray = None,
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
-                 m: float = 1.5, alpha: float = 1.2,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         """
         :param weight_array: array of floats with shape(k,n)
@@ -56,8 +65,6 @@ class SimulationMajorityLTFArray(NoisyLTFArray):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             profile=profile,
         )
 
@@ -125,15 +132,12 @@ class XORArbiterPUF(NoisyLTFArray):
 
     def __init__(self, n: int, k: int, seed: int = None, transform: Union[Callable, str] = None,
                  noisiness: float = 0, temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         if seed is None:
             seed = 'default'
         weight_rng = default_rng(self.seed(f'xor arbiter puf {seed} weights'))
         noise_seed = self.seed(f'xor arbiter puf {seed} noise')
-
-        # If T_factor and V_factor are False, bias will not be updated for temperature/vdd effects.
-        # Currently, the bias is always generated as a normal distribution with loc=0, scale=.5.
 
         super().__init__(
             weight_array=np.concatenate((
@@ -153,18 +157,19 @@ class XORArbiterPUF(NoisyLTFArray):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             profile=profile,
         )
 
     def chain(self, idx: int) -> Simulation:
-        r"""
-        Returns a ``Simulation`` instance an arbiter chain of this XOR Arbiter PUF.
-        :param idx: Index of the desired arbiter chain in :math:`\{0, ..., k\}`
+        """Return a noiseless LTF snapshot of one arbiter chain.
+
+        The snapshot captures the parent's environment at creation time and
+        does not follow later ``_temporary_env`` or ``r_eval`` overrides.
+
+        :param idx: Index satisfying ``0 <= idx < k``.
         """
-        if idx >= self.weight_array.shape[0]:
-            raise IndexError
+        if not 0 <= idx < self.weight_array.shape[0]:
+            raise IndexError("0 <= idx < k")
         return LTFArray(
             weight_array=self.weight_array[idx:idx + 1, :-1],
             transform=self.transform,
@@ -172,12 +177,11 @@ class XORArbiterPUF(NoisyLTFArray):
             bias=self.weight_array[idx:idx + 1, -1],
             temperature=getattr(self, 'temperature', None),
             vdd=getattr(self, 'vdd', None),
-            m=getattr(self, 'm', 1.5),
-            alpha=getattr(self, 'alpha', 1.2),
-            T_factor=getattr(self, 'T_factor', None),
-            V_factor=getattr(self, 'V_factor', None),
+            m=getattr(self, 'm', DEFAULT_M),
+            alpha=getattr(self, 'alpha', DEFAULT_ALPHA),
             scale_bias=getattr(self, 'scale_bias', False),
-            profile=getattr(self, '_profile', None),
+            profile=getattr(self, 'profile', None),
+            _vth_delta=self._vth_delta[idx:idx + 1, :] if getattr(self, '_vth_delta', None) is not None else None,
         )
 
 
@@ -188,7 +192,7 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
 
     def __init__(self, n: int, ff: List[Tuple[int, int]], seed: int = None,
                  noisiness: float = 0, temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         """
         Initialize a Feed-Forward Arbiter PUF Simulation.
@@ -237,8 +241,6 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             seed=noise_seed,
             profile=profile,
         )
@@ -282,12 +284,15 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
                 seed=self.noise_prng.integers(2**32),
                 temperature=getattr(self, 'temperature', None),
                 vdd=getattr(self, 'vdd', None),
-                m=getattr(self, 'm', 1.5),
-                alpha=getattr(self, 'alpha', 1.2),
-                T_factor=getattr(self, 'T_factor', None),
-                V_factor=getattr(self, 'V_factor', None),
+                m=getattr(self, 'm', DEFAULT_M),
+                alpha=getattr(self, 'alpha', DEFAULT_ALPHA),
                 scale_bias=getattr(self, 'scale_bias', False),
-                profile=getattr(self, '_profile', None),
+                profile=getattr(self, 'profile', None),
+                _vth_delta=(
+                    self._vth_delta[:, delay_difference_pos:arbiter_point]
+                    if getattr(self, '_vth_delta', None) is not None
+                    else None
+                ),
             )
 
             # select section of applied challenge
@@ -316,7 +321,7 @@ class XORFeedForwardArbiterPUF(XORPUF):
 
     def __init__(self, n: int, k: int, ff: Union[List[List[Tuple[int, int]]], List[Tuple[int, int]]], seed: int = None,
                  noisiness: float = 0, temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         """
         Initialize an XOR Feed-Forward Arbiter PUF Simulation.
@@ -343,17 +348,12 @@ class XORFeedForwardArbiterPUF(XORPUF):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
         )
-        self._profile = resolved.profile
         self.profile = resolved.profile
         self.temperature = resolved.temperature
         self.vdd = resolved.vdd
         self.m = resolved.m
         self.alpha = resolved.alpha
-        self.T_factor = resolved.T_factor
-        self.V_factor = resolved.V_factor
 
         if not ff:
             ff = [[]]
@@ -370,8 +370,6 @@ class XORFeedForwardArbiterPUF(XORPUF):
                 vdd=resolved.vdd,
                 m=resolved.m,
                 alpha=resolved.alpha,
-                T_factor=resolved.T_factor,
-                V_factor=resolved.V_factor,
                 profile=resolved.profile,
             )
             for l in range(k)
@@ -383,7 +381,7 @@ class ArbiterPUF(XORArbiterPUF):
 
     def __init__(self, n: int, seed: int = None, transform: Union[Callable, str] = None, noisiness: float = 0,
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         super().__init__(
             n=n,
@@ -395,8 +393,6 @@ class ArbiterPUF(XORArbiterPUF):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             profile=profile,
         )
 
@@ -465,7 +461,7 @@ class LightweightSecurePUF(XORArbiterPUF):
 
     def __init__(self, n: int, k: int, seed: int = None, noisiness: float = 0,
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         super().__init__(
             n,
@@ -477,8 +473,6 @@ class LightweightSecurePUF(XORArbiterPUF):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             profile=profile,
         )
 
@@ -509,7 +503,7 @@ class RandomTransformationPUF(XORArbiterPUF):
 
     def __init__(self, n: int, k: int, seed: int = None, noisiness: float = 0,
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         super().__init__(
             n,
@@ -521,8 +515,6 @@ class RandomTransformationPUF(XORArbiterPUF):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             profile=profile,
         )
 
@@ -743,7 +735,7 @@ class PermutationPUF(XORArbiterPUF):
 
     def __init__(self, n: int, k: int, seed: int = None, noisiness: float = 0,
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
         super().__init__(
             n,
@@ -755,8 +747,6 @@ class PermutationPUF(XORArbiterPUF):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             profile=profile,
         )
 
@@ -767,12 +757,18 @@ class InterposePUF(Simulation):
     n+1. The value of the middle challenge bit is the result bit of the first XOR Arbiter PUF.
     Phuong Ha Nguyen, Durga Prasad Sahoo, Chenglu Jin, Kaleel Mahmood, Ulrich Rührmair and Marten van Dijk,
     "The Interpose PUF: Secure PUF Design against State-of-the-art Machine Learning Attacks", CHES 2019.
+    Its default ``noisiness`` of 0.05 is retained for compatibility.
     """
 
-    def __init__(self, n: int, k_down: int, k_up: int = 1, interpose_pos: int = None, seed: int = None,
+    def __init__(self, n: int, k_down: int, k_up: int = 1, interpose_pos: Optional[int] = None, seed: int = None,
                  noisiness: float = 0.05, temperature: Optional[float] = None, vdd: Optional[float] = None,
-                 m: float = 1.5, alpha: float = 1.2, T_factor: Optional[bool] = None, V_factor: Optional[bool] = None,
+                 m: float = DEFAULT_M, alpha: float = DEFAULT_ALPHA,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
+        """Initialize an Interpose PUF, inserting the upper response at ``interpose_pos``.
+
+        ``interpose_pos`` defaults to ``n // 2`` and must be in the inclusive
+        range ``0 <= interpose_pos <= n``.
+        """
         super().__init__()
         if seed is None:
             seed = 'default'
@@ -785,17 +781,12 @@ class InterposePUF(Simulation):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
         )
-        self._profile = resolved.profile
         self.profile = resolved.profile
         self.temperature = resolved.temperature
         self.vdd = resolved.vdd
         self.m = resolved.m
         self.alpha = resolved.alpha
-        self.T_factor = resolved.T_factor
-        self.V_factor = resolved.V_factor
 
         # Pass resolved environmental config through to the XORArbiterPUF instances
         self.up = XORArbiterPUF(
@@ -808,8 +799,6 @@ class InterposePUF(Simulation):
             vdd=resolved.vdd,
             m=resolved.m,
             alpha=resolved.alpha,
-            T_factor=resolved.T_factor,
-            V_factor=resolved.V_factor,
             profile=resolved.profile,
         )
         self.down = XORArbiterPUF(
@@ -822,11 +811,11 @@ class InterposePUF(Simulation):
             vdd=resolved.vdd,
             m=resolved.m,
             alpha=resolved.alpha,
-            T_factor=resolved.T_factor,
-            V_factor=resolved.V_factor,
             profile=resolved.profile,
         )
-        self.interpose_pos = interpose_pos or n // 2
+        if interpose_pos is not None and not 0 <= interpose_pos <= n:
+            raise ValueError(f"interpose_pos must satisfy 0 <= interpose_pos <= n; got {interpose_pos}.")
+        self.interpose_pos = n // 2 if interpose_pos is None else interpose_pos
 
     def _env_targets(self) -> List[Simulation]:
         return [self, *self.up._env_targets(), *self.down._env_targets()]

@@ -1,3 +1,4 @@
+import hashlib
 from pathlib import Path
 from typing import Optional, Union
 
@@ -24,8 +25,6 @@ class XORBistableRingPUF(LTFArray):
         vdd: Optional[float] = None,
         m: float = 1.5,
         alpha: float = 1.2,
-        T_factor: Optional[bool] = None,
-        V_factor: Optional[bool] = None,
         scale_bias: bool = False,
         profile: Optional[Union[str, Path, TechProfile]] = None,
     ) -> None:
@@ -38,8 +37,6 @@ class XORBistableRingPUF(LTFArray):
         :param vdd: Optional supply voltage in Volts.
         :param m: Temperature mobility exponent.
         :param alpha: Velocity saturation index.
-        :param T_factor: Whether to apply temperature scaling (auto-inferred if None).
-        :param V_factor: Whether to apply voltage scaling (auto-inferred if None).
         :param scale_bias: Whether to scale the bias column alongside weights.
         :param profile: Optional technology profile name, path, or TechProfile instance.
         """
@@ -55,10 +52,12 @@ class XORBistableRingPUF(LTFArray):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             scale_bias=scale_bias,
             profile=profile,
+            vth_seed=int.from_bytes(
+                hashlib.sha256(b'XORBistableRingPUF' + weights[:, :-1].tobytes()).digest(),
+                byteorder='big',
+            ),
         )
 
 
@@ -78,8 +77,6 @@ class BistableRingPUF(XORBistableRingPUF):
         vdd: Optional[float] = None,
         m: float = 1.5,
         alpha: float = 1.2,
-        T_factor: Optional[bool] = None,
-        V_factor: Optional[bool] = None,
         scale_bias: bool = False,
         profile: Optional[Union[str, Path, TechProfile]] = None,
     ) -> None:
@@ -94,8 +91,6 @@ class BistableRingPUF(XORBistableRingPUF):
             vdd=vdd,
             m=m,
             alpha=alpha,
-            T_factor=T_factor,
-            V_factor=V_factor,
             scale_bias=scale_bias,
             profile=profile,
         )
