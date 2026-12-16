@@ -93,8 +93,7 @@ class Simulation:
     ) -> Iterator[None]:
         """Temporarily override environmental attributes and restore them exactly on exit.
 
-        A profile override retains a target's existing per-stage ``vth_delta``;
-        a profile can also change nominal noise through ``noise_scale_nom``.
+        A profile override retains a target's existing per-stage ``vth_delta``.
         """
         if all(x is None for x in (temperature, vdd, profile)):
             yield
@@ -149,7 +148,7 @@ class Simulation:
         temporarily override the simulation's environmental settings for the duration of this call. The original
         attributes are restored afterwards. A profile override resets ``m`` and ``alpha`` to the profile's values,
         while a non-profile override retains them. It retains an existing per-stage ``vth_delta`` (a vanilla instance
-        has none), and the profile can change nominal noise through ``noise_scale_nom``.
+        has none).
 
         >>> from pypuf.simulation import XORArbiterPUF
         >>> from pypuf.io import random_inputs
@@ -672,28 +671,15 @@ class NoisyLTFArray(LTFArray):
         Random numbers are drawn from the PRNG instance generated when
         initializing the NoisyLTFArray.
         """
-        sigma_eff = self.sigma_noise
         prof = self.profile
         if prof is not None:
-            eff_t = prof.T_nom_C if self.temperature is None else self.temperature
-            eff_v = prof.V_nom if self.vdd is None else self.vdd
-
             scaling_factor = self._environment_scaling_factor()
             evaled_inputs = super().ltf_eval(sub_challenges, _scaling_factor=scaling_factor)
             S_mean = float(scaling_factor.mean()) if isinstance(scaling_factor, ndarray) else float(scaling_factor)
-
-            sigma_eff = (
-                self.sigma_noise
-                * prof.noise_scale_nom
-                * S_mean
-                * sqrt((eff_t + 273.15) / (prof.T_nom_C + 273.15))
-                * sqrt(
-                    (prof.V_nom * (prof.V_nom - prof.V_th0))
-                    / (eff_v * (eff_v - prof.v_th(eff_t)))
-                )
-            )
+            sigma_eff = self.sigma_noise * S_mean
         else:
             evaled_inputs = super().ltf_eval(sub_challenges)
+            sigma_eff = self.sigma_noise
 
         noise = self.random.normal(loc=0, scale=sigma_eff, size=(len(evaled_inputs), self.k))
         return evaled_inputs + noise

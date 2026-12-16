@@ -38,25 +38,45 @@ uses each weight's own nominal threshold, so `S_ij(T_nom_C, V_nom) = 1` for
 every offset. `LTFArray` multiplies each non-bias weight by its corresponding
 `S_ij`. The bias is a fixed offset and is **not scaled**.
 
-The noise remains a simple Gaussian. The formula in
-`NoisyLTFArray.ltf_eval` is unchanged:
+Noise is Gaussian with a user-selected standard deviation. For random
+weights, `sigma_noise = sqrt(n) * sigma_w * noisiness`; under an active
+environment, the effective standard deviation is:
 
 $$
 \sigma_{\mathrm{eff}} =
-\sigma_{\mathrm{noise}}\,
-\mathrm{noise\_scale\_nom}\,
-S_{\mathrm{mean}}\,
-\sqrt{\frac{T_K}{T_{\mathrm{nom},K}}}\,
-\sqrt{
-\frac{V_{\mathrm{nom}}(V_{\mathrm{nom}}-V_{\mathrm{th0}})}
-{V(V-V_{\mathrm{th}}(T))}
-}.
+\sigma_{\mathrm{noise}} S_{\mathrm{mean}}.
 $$
 
-Here `S_mean` is the mean of the per-weight scaling array, or the scalar
-scaling factor when no per-weight array is active. The perturbation is sampled
-from a zero-mean normal distribution with this standard deviation. Vanilla
-mode uses the existing static `sigma_noise`.
+Here `S_mean` is the mean of the `(k, n)` scaling array, or the scalar
+`S` when no per-weight array is active. At the nominal point
+`S_mean = 1`, so `sigma_eff = sigma_noise`. Vanilla mode has no active
+environment and keeps `sigma_eff = sigma_noise`.
+
+This is a modeling assumption: noise is a user parameter assumed to scale
+with delay; no separate temperature/voltage noise physics is modelled.
+
+## Reliability metrics
+
+**Global reference reliability (GRR)** compares a noisy PUF read at an
+operational point `(T, V)` with a nominal reference.  In the silicon-style
+definition, the nominal reference is the majority vote of noisy reads at
+nominal conditions.  `nominal_reference(puf_instance, N, seed, votes=11)`
+creates this reference, and `reliability_at_point(puf_instance, reference)`
+measures the resulting reliability.  The default 11-read convention follows
+Lee et al. (2004); one read is obtained with `votes=1`.  With noise enabled,
+GRR at nominal conditions is below 1 even though there is no environmental
+drift.
+
+**Local reference reliability (LRR)** compares two independent noisy reads at
+the same operational point, isolating intrinsic read-to-read noise from
+nominal-reference and environmental effects.
+
+## References
+
+Lee, J. W., Lim, D., Gassend, B., Suh, G. E., van Dijk, M., and Devadas, S.,
+"A technique to build a secret key in integrated circuits for identification
+and authentication applications," Symposium on VLSI Circuits, 2004,
+pp. 176-179.
 
 ## Variables and units
 
@@ -82,7 +102,6 @@ mode uses the existing static `sigma_noise`.
 | `overdrive_margin_V` | JSON, default `0.15` | Reserved overdrive at the lowest calibrated voltage for the offset clip bound. | V |
 | `window_tol_below_frac` | JSON, default `0.05` | Permitted extrapolation below `fit_window_v`, as a fraction of `V_nom`. | — |
 | `window_tol_above_frac` | JSON, default `0.10` | Permitted extrapolation above `fit_window_v`, as a fraction of `V_nom`. | — |
-| `noise_scale_nom` | JSON | Node-specific nominal noise multiplier. | — |
 | `sigma_noise` | Runtime/model parameter | Base Gaussian noise standard deviation before profile scaling. | Model units |
 | `k`, `n` | Runtime dimensions | Number of LTF weights and weights per LTF; offset shape is `(k, n)`. | — |
 | `weight_array[:, :-1]` | Runtime weights | Delay weights multiplied by `S_ij`. | Model units |
@@ -108,8 +127,10 @@ eligibility rather than entering the delay-scaling equation:
 `grid`, `usable`, and `unusable_reason`. `usable` is additionally a loader
 gate; it does not change the scaling formula.
 
-Node values are **PROVISIONAL**: 11 of the 25 bundled nodes have
-`usable=false`, and `vth_sigma` has not been recalibrated. Per-weight
-independent offsets are an approximation; actual arbiter PUF weights share
-stage delays. Bistable PUF modeling is out of scope. The model does not add
-effects beyond the equations above.
+Eleven of the 25 bundled profiles have `usable=false` and are rejected by the
+loader unless explicitly allowed. Per-weight independent offsets approximate
+threshold variation; actual arbiter PUF weights share stage delays.
+Feed-forward Arbiter PUF sections use zero additive bias. The model does not
+include metastability windows, slew/load effects, spatial correlation, or
+aging. Bistable ring PUFs use a separate evaluation model and do not use the
+`NoisyLTFArray` noise parameter.

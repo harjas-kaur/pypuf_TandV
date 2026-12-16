@@ -3,9 +3,9 @@
 This document describes the v2 procedure used to convert ASU Predictive Technology Model (PTM) SPICE model cards (`.pm`) into `TechProfile` JSON presets.
 
 The pipeline is implemented across three modules:
-- [`tools/extract_asu_ptm.py`](file:///home/Harjas/pypuf_TandV/tools/extract_asu_ptm.py): Automated `ngspice` netlist generation, simulation orchestration, $V_{\text{th}}(T)$ extraction, Eq. (2) Alpha-Power Law fitting via `scipy.optimize.least_squares`, and validation.
-- [`pypuf/simulation/tech_profile.py`](file:///home/Harjas/pypuf_TandV/pypuf/simulation/tech_profile.py): `TechProfile` dataclass, operating-point domain validation, Eq. (2) scaling evaluation, and JSON serialization.
-- [`pypuf/simulation/temp_voltage.py`](file:///home/Harjas/pypuf_TandV/pypuf/simulation/temp_voltage.py): `PhysicalFactors` wrapper integrating `TechProfile` presets into PUF MUX delay simulation.
+- [`tools/extract_asu_ptm.py`](tools/extract_asu_ptm.py): Automated `ngspice` netlist generation, simulation orchestration, $V_{\text{th}}(T)$ extraction, Eq. (2) Alpha-Power Law fitting via `scipy.optimize.least_squares`, and validation.
+- [`pypuf/simulation/tech_profile.py`](pypuf/simulation/tech_profile.py): `TechProfile` dataclass, operating-point domain validation, Eq. (2) scaling evaluation, and JSON serialization.
+- [`pypuf/simulation/temp_voltage.py`](pypuf/simulation/temp_voltage.py): `PhysicalFactors` wrapper integrating `TechProfile` presets into PUF MUX delay simulation.
 
 ---
 
@@ -177,7 +177,7 @@ permitted relative excursions; tolerated excursions warn and larger ones
 raise `ValueError`. Temperature range and strict positive-overdrive checks
 remain active. Profiles without `fit_window_v` use `vdd_min`/`vdd_max`.
 
-The validated `TechProfile` is serialized and bundled into [`pypuf/simulation/tech_profiles/presets.json`](file:///home/Harjas/pypuf_TandV/pypuf/simulation/tech_profiles/presets.json) (packaged via `setup.py` `package_data`), so library users do not need `ngspice` or PDK files unless they want to extract custom technology nodes.
+The validated `TechProfile` is serialized and bundled into [`pypuf/simulation/tech_profiles/presets.json`](pypuf/simulation/tech_profiles/presets.json) (packaged via `setup.py` `package_data`), so library users do not need `ngspice` or PDK files unless they want to extract custom technology nodes.
 
 ---
 
@@ -204,7 +204,7 @@ Each entry in `presets.json` is a self-contained JSON object mapped directly to 
 | `kT_source`, `V_th0_dc` | `str`, `float` | source, V | Provenance of kT and separate constant-current DC threshold reference; `V_th0` is the delay-fitted effective threshold. |
 | `alpha_nmos`, `alpha_pmos` | `float` | — | Informational single-device strong-inversion alpha fits. |
 | `bounds_hit`, `temperature_inversion` | `list`, `int` | — | Fitted bounds within 1% and the measured sign of d(delay)/dT at Vnom (-1, 0, +1). |
-| `vth_sigma`, `noise_scale_nom` | `float` | V, — | Existing Stage 1.5 mismatch and nominal noise calibrations, preserved unchanged during extraction. |
+| `vth_sigma` | `float` | V | Standard deviation of per-weight threshold mismatch, preserved during extraction. |
 | `vth_clip_sigma`, `vth_floor_abs_V`, `vth_floor_frac` | `float` | —, V, — | JSON-driven Vth mismatch clip multiplier and shared threshold floor. |
 | `overdrive_margin_V`, `window_tol_below_frac`, `window_tol_above_frac` | `float` | V, —, — | JSON-driven mismatch headroom and fit-window tolerances. |
 | `extraction_version`, `usable`, `unusable_reason` | `int`, `bool`, `str` | — | Extraction version and explicit loader eligibility. |

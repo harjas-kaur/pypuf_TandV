@@ -77,7 +77,6 @@ class TechProfile:
     window_tol_below_frac: float = 0.05
     window_tol_above_frac: float = 0.10
     vth_sigma: float = 0.0
-    noise_scale_nom: float = 1.0
     grid: Optional[Dict[str, Any]] = None
     fit_window_v: Optional[List[float]] = None
     fit_rmse_window_pct: Optional[float] = None

@@ -15,6 +15,26 @@ def postprocessing_noop(r: np.ndarray) -> np.ndarray:
     return r
 
 
+def nominal_reference(puf_instance: Simulation, N: int, seed: int, votes: int = 11) -> ChallengeResponseSet:
+    r"""
+    Generate a noisy, majority-voted nominal reference for reliability measurements.
+
+    ``puf_instance`` should be configured at nominal operating conditions.  It is
+    queried ``votes`` times for each challenge and the repeated responses are
+    majority-voted when used by :func:`similarity_data`.  This follows Lee et al.
+    (2004), whose silicon study used 11 reads as the enrolment reference.
+
+    :param puf_instance: PUF instance configured at nominal conditions.
+    :param N: Number of challenges.
+    :param seed: Challenge-generation seed.
+    :param votes: Positive odd number of noisy reads.
+    :return: ChallengeResponseSet with response shape ``(N, 1, votes)``.
+    """
+    if isinstance(votes, bool) or not isinstance(votes, (int, np.integer)) or votes <= 0 or votes % 2 == 0:
+        raise ValueError("votes must be a positive odd integer")
+    return ChallengeResponseSet.from_simulation(puf_instance, N=N, seed=seed, r=votes)
+
+
 def reliability_data(responses: np.ndarray) -> np.ndarray:
     r"""
     Computes the reliability of response data of a PUF instance.
@@ -255,7 +275,11 @@ def reliability_at_point(puf_instance: Simulation, reference_crps: ChallengeResp
     Calculates the reliability of a given PUF instance against a reference ChallengeResponseSet.
 
     This function is useful for determining a PUF's stability at a specific operational point (e.g. a given
-    temperature and voltage), by comparing its responses to a pre-recorded, "golden" set of responses.
+    temperature and voltage), by comparing its responses to a noisy, majority-voted nominal reference.
+    :func:`nominal_reference` can generate such a reference.  The reference should not be
+    a noiseless response: following Lee et al. (2004), it represents a nominal enrolment
+    read made stable over repeated noisy reads.  Therefore, reliability at nominal conditions
+    is below 1 when the PUF has noise, and exactly 1 when noisiness is zero.
 
     The calculation is equivalent to :func:`accuracy`, measuring the bitwise similarity.
 

@@ -53,7 +53,10 @@ Inside `LTFArray.ltf_eval()` (`pypuf/simulation/base.py`):
    per-weight factors $S_{ij}(T, V_{\text{DD}})$; without Vth mismatch, this is
    a uniform factor.
 2. The bias $b$ (`weight_array[:, -1]`) remains unscaled. `NoisyLTFArray`
-   adds Gaussian noise using the unchanged profile noise equation.
+   adds Gaussian noise with `sigma_eff = sigma_noise * S_mean`, where
+   `S_mean` is the mean of the per-weight scale array or scalar `S`.
+   Noise is a user parameter assumed to scale with delay; no separate
+   temperature/voltage noise physics is modelled.
 3. Consequently:
    - At $(T_{\text{nom},C}, V_{\text{nom}})$, $S = 1.0$, so responses match the nominal golden reference ($100\%$ Global Reference Reliability / $0\%$ bit-flip error when `noisiness=0`).
    - Away from nominal on either side ($T < T_{\text{nom}}$ or $T > T_{\text{nom}}$; $V_{\text{DD}} < V_{\text{nom}}$ or $V_{\text{DD}} > V_{\text{nom}}$), $S \neq 1.0$ shifts the balance between $S \cdot W$ and fixed bias $b$ (and effective SNR under noise), flipping marginal challenges and producing the characteristic **V-shape** in GRR.
@@ -72,7 +75,7 @@ The bundled library (`presets.json` and individual `ptm_*.json` files for 25 PTM
 | `T_min_C`, `T_max_C`, `fit_window_v` | Valid temperature and fitted voltage domain. The window replaces `vdd_min`/`vdd_max` for v2 runtime checks. |
 | `fit_rmse_window_pct`, `fit_rmse_dense_pct`, `bounds_hit` | Fit quality in the supported window and across the diagnostic grid, plus parameters close to fit bounds. |
 | `kT_source`, `usable`, `unusable_reason` | Traceable card-coefficient or constant-current kT source, and loader eligibility. |
-| `vth_sigma`, `noise_scale_nom` | Device-mismatch standard deviation and nominal-noise calibration. |
+| `vth_sigma` | Device-mismatch standard deviation. |
 | `vth_clip_sigma`, `vth_floor_abs_V`, `vth_floor_frac` | JSON-controlled mismatch clip multiplier and shared minimum stage-Vth floor. |
 | `overdrive_margin_V`, `window_tol_below_frac`, `window_tol_above_frac` | JSON-controlled minimum headroom and voltage-window tolerances. |
 | `rmse_pct`, `max_rel_err_pct` | SPICE-to-model fit error metrics (`load_tech_profile` issues a `UserWarning` if `rmse_pct > 5.0%`). |

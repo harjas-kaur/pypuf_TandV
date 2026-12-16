@@ -596,7 +596,7 @@ def test_xor_arbiter_chain_preserves_process_profile_and_scaling() -> None:
     assert np.array_equal(xor_puf.eval(challenges), prod_chains)
 
 
-def test_feedforward_arbiter_puf_propagates_profile_scaling_via_val_and_noisy_eval() -> None:
+def test_feedforward_arbiter_puf_propagates_profile_scaling_via_val() -> None:
     prof = _load_profile_quiet("ptm_65nm_lp")
     challenges = random_inputs(n=16, N=40, seed=606)
     off_t, off_v = 125.0, 0.89
@@ -644,20 +644,6 @@ def test_feedforward_arbiter_puf_propagates_profile_scaling_via_val_and_noisy_ev
     )
     assert np.allclose(ff_degen.val(challenges), ltf_equiv.val(challenges))
 
-    # 3. Noisy eval() check: cold/high-VDD and hot/low-VDD should exercise the
-    # partial PUF profile scaling and thermal-noise scaling in opposite directions.
-    noisy_challenges = random_inputs(n=16, N=300, seed=607)
-    ff_noisy_low_s = FeedForwardArbiterPUF(
-        n=16, ff=[(4, 10)], seed=17, noisiness=0.25, profile=prof, temperature=0.0, vdd=1.32
-    )
-    ff_noisy_high_s = FeedForwardArbiterPUF(
-        n=16, ff=[(4, 10)], seed=17, noisiness=0.25, profile=prof, temperature=140.0, vdd=0.89
-    )
-    r_low = ff_noisy_low_s.r_eval(r=9, challenges=noisy_challenges)
-    r_high = ff_noisy_high_s.r_eval(r=9, challenges=noisy_challenges)
-    agreement_low = np.mean(np.abs(np.mean(r_low, axis=-1)))
-    agreement_high = np.mean(np.abs(np.mean(r_high, axis=-1)))
-    assert agreement_high < agreement_low
 
 
 # ---------------------------------------------------------------------------

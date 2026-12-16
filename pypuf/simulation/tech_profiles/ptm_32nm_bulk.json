@@ -15,7 +15,6 @@
   "rmse_pct": 2.2436812785161173,
   "max_rel_err_pct": 7.698109681623841,
   "vth_sigma": 0.080212,
-  "noise_scale_nom": 2.7857026509678264,
   "grid": {
     "temps_C": [
       0.0,

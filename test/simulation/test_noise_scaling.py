@@ -1,11 +1,6 @@
-from dataclasses import replace
-
 import numpy as np
 import pytest
 
-from pypuf.io import random_inputs
-from pypuf.metrics import reliability
-from pypuf.simulation import ArbiterPUF
 from pypuf.simulation.base import NoisyLTFArray
 from pypuf.simulation.tech_profile import load_tech_profile
 
@@ -33,134 +28,75 @@ def _direct_noisy(profile, temperature=None, vdd=None, sigma=0.1):
     puf.random = ScaleCapture(puf.random)
     sub_challenges = np.ones((2, 1, 64), dtype=np.int8)
     puf.ltf_eval(sub_challenges)
-    return float(puf.random.scales[-1])
-
-
-def test_nominal_effective_sigma_uses_node_scale() -> None:
-    prof = load_tech_profile("ptm_65nm_lp")
-    assert prof.noise_scale_nom == pytest.approx(1.0)
-    assert _direct_noisy(
-        prof,
-        temperature=prof.T_nom_C,
-        vdd=prof.V_nom,
-        sigma=0.2,
-    ) == pytest.approx(0.2)
-
-
-def test_nominal_coordinates_keep_nominal_node_scale() -> None:
-    prof = load_tech_profile("ptm_7nm_finfet_hp")
-    assert _direct_noisy(
-        prof,
-        temperature=prof.T_nom_C,
-        vdd=prof.V_nom,
-        sigma=0.2,
-    ) == pytest.approx(0.2 * prof.noise_scale_nom)
-
-
-def test_temperature_and_voltage_factor_isolation() -> None:
-    prof = replace(load_tech_profile("ptm_65nm_lp"), vth_sigma=0.0)
-
-    temperature_only = _direct_noisy(
-        prof,
-        temperature=140.0,
-        vdd=prof.V_nom,
-        sigma=0.1,
-    )
-    voltage_only = _direct_noisy(
-        prof,
-        temperature=prof.T_nom_C,
-        vdd=prof.vdd_min,
-        sigma=0.1,
-    )
-
-    eff_t = 140.0
-    expected_temperature_only = (
-        0.1
-        * prof.noise_scale_nom
-        * prof.scaling_factor(eff_t, prof.V_nom)
-        * np.sqrt((eff_t + 273.15) / (prof.T_nom_C + 273.15))
-        * np.sqrt(
-            (prof.V_nom * (prof.V_nom - prof.V_th0))
-            / (prof.V_nom * (prof.V_nom - prof.v_th(eff_t)))
-        )
-    )
-    assert temperature_only == pytest.approx(expected_temperature_only)
-
-    eff_v = prof.vdd_min
-    expected_voltage_only = (
-        0.1
-        * prof.noise_scale_nom
-        * prof.scaling_factor(prof.T_nom_C, eff_v)
-        * np.sqrt(1.0)
-        * np.sqrt(
-            (prof.V_nom * (prof.V_nom - prof.V_th0))
-            / (eff_v * (eff_v - prof.v_th(prof.T_nom_C)))
-        )
-    )
-    assert voltage_only == pytest.approx(expected_voltage_only)
-
-
-def test_nominal_node_lrr_ordering_at_matched_noisiness() -> None:
-    lrr = {}
-    for name in ("ptm_180nm_bulk", "ptm_65nm_lp", "ptm_7nm_finfet_hp"):
-        prof = load_tech_profile(name)
-        puf = ArbiterPUF(
-            n=64,
-            seed=17,
-            noisiness=0.08,
-            profile=prof,
-            temperature=prof.T_nom_C,
-            vdd=prof.V_nom,
-        )
-        lrr[name] = float(reliability(puf, seed=502, N=250, r=7).mean())
-
-    assert lrr["ptm_180nm_bulk"] > lrr["ptm_65nm_lp"]
-    assert lrr["ptm_65nm_lp"] > lrr["ptm_7nm_finfet_hp"]
+    return puf, float(puf.random.scales[-1])
 
 
 @pytest.mark.parametrize("name", ["ptm_65nm_lp", "ptm_7nm_finfet_hp"])
-def test_hot_and_low_voltage_lrr_degrade_from_nominal(name: str) -> None:
-    prof = load_tech_profile(name)
-
-    def nominal_lrr(temp, vdd):
-        puf = ArbiterPUF(
-            n=64,
-            seed=21,
-            noisiness=0.12,
-            profile=prof,
-            temperature=temp,
-            vdd=vdd,
-        )
-        return float(reliability(puf, seed=503, N=250, r=7).mean())
-
-    nominal = nominal_lrr(prof.T_nom_C, prof.V_nom)
-    hot = nominal_lrr(140.0, prof.V_nom)
-    low = nominal_lrr(prof.T_nom_C, prof.vdd_min)
-
-    assert hot < nominal
-    assert low < nominal
-
-
-def test_r_eval_restores_environment_and_noise_scale() -> None:
-    prof = load_tech_profile("ptm_65nm_lp")
-    puf = ArbiterPUF(n=16, seed=9, noisiness=0.05)
-    challenges = random_inputs(n=16, N=20, seed=504)
-
-    nominal = puf.r_eval(r=2, challenges=challenges)
-    overridden = puf.r_eval(
-        r=2,
-        challenges=challenges,
-        profile=prof,
-        temperature=140.0,
-        vdd=prof.vdd_min,
+def test_nominal_effective_sigma_equals_user_value(name: str) -> None:
+    profile = load_tech_profile(name)
+    puf, sigma_eff = _direct_noisy(
+        profile,
+        temperature=profile.T_nom_C,
+        vdd=profile.V_nom,
+        sigma=0.2,
     )
 
-    assert nominal.shape == (20, 1, 2)
-    assert overridden.shape == (20, 1, 2)
-    assert puf.profile is None
-    assert puf.temperature is None
-    assert puf.vdd is None
+    assert sigma_eff == pytest.approx(0.2)
+    assert puf.sigma_noise == 0.2
+
+
+@pytest.mark.parametrize(
+    ("name", "temperature", "vdd", "mismatch"),
+    [
+        ("ptm_65nm_lp", 140.0, 1.1, False),
+        ("ptm_65nm_lp", 25.0, 0.9, True),
+    ],
+)
+def test_effective_sigma_is_user_value_times_mean_delay_scale(
+    name: str,
+    temperature: float,
+    vdd: float,
+    mismatch: bool,
+) -> None:
+    profile = load_tech_profile(name)
+    if mismatch:
+        profile = profile.__class__(**{**profile.to_dict(), "vth_sigma": 0.01})
+    puf, sigma_eff = _direct_noisy(profile, temperature, vdd, sigma=0.1)
+    scaling = puf._environment_scaling_factor()
+    mean_scale = float(scaling.mean()) if isinstance(scaling, np.ndarray) else float(scaling)
+
+    assert sigma_eff == 0.1 * mean_scale
 
 
 def test_vanilla_keeps_static_noise() -> None:
-    assert _direct_noisy(None, sigma=0.25) == pytest.approx(0.25)
+    _, sigma_eff = _direct_noisy(None, sigma=0.25)
+    assert sigma_eff == 0.25
+
+
+def test_noise_and_delay_scale_together_for_zero_bias_without_vth_mismatch() -> None:
+    profile = load_tech_profile("ptm_65nm_lp")
+    profile = profile.__class__(**{**profile.to_dict(), "vth_sigma": 0.0})
+    weights = np.random.default_rng(42).normal(size=(1, 16))
+    challenges = np.random.default_rng(43).choice((-1, 1), size=(256, 1, 16))
+
+    def evaluate(temperature: float, vdd: float) -> tuple[np.ndarray, float]:
+        puf = NoisyLTFArray(
+            weight_array=weights.copy(),
+            bias=0.0,
+            transform="id",
+            combiner="xor",
+            sigma_noise=0.15,
+            seed=99,
+            profile=profile,
+            temperature=temperature,
+            vdd=vdd,
+        )
+        values = puf.ltf_eval(challenges)
+        scaling = puf._environment_scaling_factor()
+        mean_scale = float(scaling.mean()) if isinstance(scaling, np.ndarray) else float(scaling)
+        return values, mean_scale
+
+    nominal, _ = evaluate(profile.T_nom_C, profile.V_nom)
+    changed, changed_scale = evaluate(100.0, 0.9)
+
+    np.testing.assert_allclose(changed / changed_scale, nominal, rtol=1e-14, atol=1e-14)

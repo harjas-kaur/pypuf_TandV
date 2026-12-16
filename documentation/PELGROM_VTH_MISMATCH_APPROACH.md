@@ -2,26 +2,28 @@
 
 # Pelgrom-Calibrated Per-Stage $V_{\text{th}}$ Mismatch Approach
 
-**Status**: Approved Design Approach (Zero New PUF Constructor Parameters)  
-**Target Repo**: `/home/Harjas/pypuf_TandV`  
-**Related Handoff**: [HANDOFF_PER_STAGE_VTH_MISMATCH.md](./HANDOFF_PER_STAGE_VTH_MISMATCH.md)
-
 ---
 
-## 1. Design Principle: No New User-Facing PUF Parameters
+## 1. Profile-Defined Per-Stage Mismatch
 
-Rather than adding a new `vth_sigma` or `vth_delta` argument to PUF constructors (`ArbiterPUF`, `XORArbiterPUF`, `FeedForwardArbiterPUF`, etc.), per-stage threshold-voltage mismatch is encapsulated directly inside `TechProfile` (`presets.json`), alongside `m`, `alpha`, `V_th0`, and `k_T`:
+Each technology profile stores `vth_sigma` alongside `m`, `alpha`, `V_th0`,
+and `k_T`. PUF constructors use the profile's mismatch value:
 
-1. **Node-level calibration (`TechProfile.vth_sigma`)**: Each technology node in `presets.json` carries a single Pelgrom-derived $\sigma_{\Delta V_{\text{th}}}$ (in Volts).
-   - `isvlsi2026` (`model_variant = "legacy_ratio"`) keeps `vth_sigma = 0.0` so the paper baseline remains exact.
-   - Vanilla mode (`profile=None`) remains 100% unchanged (`vth_delta = None`, scalar scaling).
-2. **Static per-instance draw (`LTFArray.__init__`)**: When a `TechProfile` has `vth_sigma > 0`, `LTFArray.__init__` draws `self.vth_delta` of shape `(k, n)` from $\mathcal{N}(0, \sigma_{\Delta V_{\text{th}}}^2)$ **once at construction time** using a dedicated PRNG derived from `seed` (isolated from weight/noise PRNGs).
-   - `vth_delta` is never re-drawn inside `eval()`, `r_eval()`, or `_temporary_env()`.
-3. **Vectorized off-nominal scaling (`TechProfile.scaling_factor`)**:
+1. **Profile calibration (`TechProfile.vth_sigma`)**: Each PTM profile stores a
+   Pelgrom-derived standard deviation in volts. A value of zero disables
+   threshold-offset draws. Vanilla simulations have no profile offsets.
+2. **Static per-instance draw (`LTFArray.__init__`)**: When `vth_sigma > 0`,
+   `LTFArray` draws `self._vth_delta` with shape `(k, n)` from
+   $\mathcal{N}(0, \sigma_{\Delta V_{\text{th}}}^2)$ once during construction,
+   using a dedicated PRNG derived from `seed`.
+   The offset remains fixed across `eval()`, `r_eval()`, and temporary
+   environment overrides.
+3. **Vectorized operating-point scaling (`TechProfile.scaling_factor`)**:
    $$V_{\text{th}, l, i}(T) = (V_{\text{th0}} + \Delta V_{\text{th}, l, i}) - k_T (T - T_{\text{nom}, C})$$
    $$S_{l, i}(T, V_{\text{DD}}) = \left(\frac{T_K}{T_{K, \text{nom}}}\right)^m \cdot \left(\frac{V_{\text{DD}}}{V_{\text{nom}}}\right) \cdot \left(\frac{V_{\text{nom}} - (V_{\text{th0}} + \Delta V_{\text{th}, l, i})}{V_{\text{DD}} - V_{\text{th}, l, i}(T)}\right)^\alpha$$
    - Guarantees $S_{l,i}(T_{\text{nom}, C}, V_{\text{nom}}) \equiv 1.0$ for every stage $(l, i)$.
-   - Enforces a super-threshold safety guard ($V_{\text{DD}} - V_{\text{th}, l, i}(T) > \epsilon$) near `vdd_min` (e.g., clipping $\Delta V_{\text{th}, l, i}$ to $\pm 3\sigma_{\Delta V_{\text{th}}}$ and validating against `vdd_min`).
+   - Enforces super-threshold operating points and clips offsets to the
+     configured headroom bound.
 
 ---
 
@@ -71,7 +73,11 @@ ASU PTM / PTM-MG `.pm` cards are nominal (TT) compact models and do not include 
 
 ---
 
-## 4. Next Step / Documentation To-Do
+## 4. Scope
 
-- **Custom Node Guidelines**: After implementing the Pelgrom-calibrated per-stage $V_{\text{th}}$ mismatch pipeline, write a clear user/developer guide explaining how to add custom technology nodes (defining a `TechProfile` JSON or custom preset with `m`, `alpha`, `V_th0`, `k_T`, operating bounds, and Pelgrom `vth_sigma`, plus how to calibrate them from a SPICE/PDK card).
+The per-weight offsets approximate independent threshold mismatch for delay
+weights. They are not a model of spatial correlation or a full transistor-level
+device distribution. Profile and extraction details are documented in
+[`MODEL.md`](MODEL.md) and
+[`PTM_EXTRACTION_METHODOLOGY.md`](PTM_EXTRACTION_METHODOLOGY.md).
 

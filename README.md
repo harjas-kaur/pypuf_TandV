@@ -8,10 +8,9 @@ temperature and supply-voltage variation affect the reliability, uniqueness, and
 machine-learning modeling resistance of delay-based PUF architectures — without
 requiring transistor-level SPICE simulation for every operating point.
 
-This is the core library: a cleaned-up implementation of the environmental delay
-model and its integration into pypuf's evaluation pipeline. For worked examples,
-scripts, and Jupyter notebooks reproducing the paper's experiments and figures,
-see [pypuf-temp](https://github.com/harjas-kaur/pypuf-temp).
+This repository provides the environmental delay model and its integration into
+pypuf's evaluation pipeline. The ISVLSI 2026 paper code is available in the
+separate [pypuf-temp v2.0.0 release](https://github.com/harjas-kaur/pypuf-temp/tree/v2.0.0).
 
 This repository accompanies the paper *"Physics-Informed Environmental Modeling of
 PUF Architectures Using the PyPUF Framework,"* accepted as a short paper at
@@ -64,6 +63,10 @@ environmental drift from intrinsic stochastic noise:
   measured once at the technology profile's nominal conditions and re-evaluated across the
   full sweep — captures the combined effect of environmental drift and
   stochastic variability.
+
+For GRR, generate the nominal enrolment reference with `nominal_reference` and
+compare an operating point with `reliability_at_point`; default 11 noisy reads
+provide a majority-voted nominal reference.
 
 ## Key Results
 
@@ -122,16 +125,12 @@ responses = puf.eval(challenges)
 accepts no environment overrides. Use `puf.r_eval(..., temperature=..., vdd=...)`
 for temporary environment overrides that are restored after evaluation.
 
-The paper's experiment code and notebooks live in the
-[pypuf-temp repository](https://github.com/harjas-kaur/pypuf-temp), tag
-[`v2.0.0`](https://github.com/harjas-kaur/pypuf-temp/tree/v2.0.0).
-
 ## Technology Profiles
 
-Bundled v2 PTM profiles record effective Eq. (2) parameters (`V_th0`, `k_T`,
+Bundled PTM profiles record effective Eq. (2) parameters (`V_th0`, `k_T`,
 `m`, and `alpha`), the fitted `fit_window_v`, window and dense-grid errors,
-`bounds_hit`, `kT_source`, usability metadata, and the existing
-`vth_sigma`/`noise_scale_nom` variation calibrations. `V_th0` is delay-fit
+`bounds_hit`, `kT_source`, usability metadata, and the `vth_sigma`
+mismatch calibration. `V_th0` is delay-fit
 effective threshold; `V_th0_dc` separately records the constant-current
 reference. These are topology-specific fits to a generic FO4 inverter-chain
 proxy, not standard-cell timing models.
@@ -140,8 +139,8 @@ For profiles with a fit window, voltages within 5% of `V_nom` below its lower
 edge or 10% above its upper edge emit `UserWarning`; farther excursions raise
 `ValueError`. Temperature limits and positive-overdrive checks also apply.
 Profiles marked `usable=false` are rejected by `load_tech_profile` unless
-`allow_unusable=True` is explicitly supplied. Legacy profiles without
-`fit_window_v` retain their `vdd_min`/`vdd_max` checks.
+`allow_unusable=True` is explicitly supplied. Profiles without `fit_window_v`
+use their `vdd_min`/`vdd_max` bounds.
 
 ```python
 from pypuf.simulation import ArbiterPUF
