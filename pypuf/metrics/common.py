@@ -1,3 +1,4 @@
+import hashlib
 from typing import List, Optional, Callable
 
 import numpy as np
@@ -32,7 +33,24 @@ def nominal_reference(puf_instance: Simulation, N: int, seed: int, votes: int = 
     """
     if isinstance(votes, bool) or not isinstance(votes, (int, np.integer)) or votes <= 0 or votes % 2 == 0:
         raise ValueError("votes must be a positive odd integer")
-    return ChallengeResponseSet.from_simulation(puf_instance, N=N, seed=seed, r=votes)
+
+    targets = puf_instance._env_targets() if hasattr(puf_instance, "_env_targets") else [puf_instance]
+    saved_rngs = []
+    try:
+        for idx, target in enumerate(targets):
+            for attr in ("random", "noise_prng"):
+                if hasattr(target, attr):
+                    orig_rng = getattr(target, attr)
+                    saved_rngs.append((target, attr, orig_rng))
+                    ref_seed = int.from_bytes(
+                        hashlib.sha256(f"{seed}:nominal_reference:{idx}:{attr}".encode("utf-8")).digest(),
+                        byteorder="big",
+                    )
+                    setattr(target, attr, np.random.default_rng(ref_seed))
+        return ChallengeResponseSet.from_simulation(puf_instance, N=N, seed=seed, r=votes)
+    finally:
+        for target, attr, orig_rng in reversed(saved_rngs):
+            setattr(target, attr, orig_rng)
 
 
 def reliability_data(responses: np.ndarray) -> np.ndarray:

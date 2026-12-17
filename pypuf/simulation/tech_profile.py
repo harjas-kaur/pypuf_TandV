@@ -77,6 +77,8 @@ class TechProfile:
     window_tol_below_frac: float = 0.05
     window_tol_above_frac: float = 0.10
     vth_sigma: float = 0.0
+    kT_sigma: float = 0.0
+    path_delay_ratio: Optional[float] = None
     grid: Optional[Dict[str, Any]] = None
     fit_window_v: Optional[List[float]] = None
     fit_rmse_window_pct: Optional[float] = None
@@ -92,6 +94,38 @@ class TechProfile:
     usable: bool = True
     unusable_reason: Optional[str] = None
 
+    def __post_init__(self) -> None:
+        if not math.isfinite(self.kT_sigma) or self.kT_sigma < 0.0:
+            raise ValueError(
+                f"kT_sigma must be finite and non-negative for profile '{self.name}'."
+            )
+        if self.path_delay_ratio is not None and (
+            not math.isfinite(self.path_delay_ratio) or self.path_delay_ratio <= 0.0
+        ):
+            raise ValueError(
+                f"path_delay_ratio must be finite and positive for profile '{self.name}'."
+            )
+
+    def resolved_path_delay_ratio(self) -> float:
+        """Return D/sigma_w: explicit path_delay_ratio or Pelgrom-implied 1/(sqrt(2)*sigma_rel)."""
+        if self.path_delay_ratio is not None:
+            return float(self.path_delay_ratio)
+        if self.vth_sigma > 0.0:
+            overdrive_nom = self.V_nom - self.V_th0
+            if overdrive_nom <= 0.0:
+                raise ValueError(
+                    f"Nominal VDD {self.V_nom}V must exceed V_th0={self.V_th0:.3f}V "
+                    f"for profile '{self.name}'."
+                )
+            sigma_rel = self.alpha * self.vth_sigma / overdrive_nom
+            return float(1.0 / (math.sqrt(2.0) * sigma_rel))
+        if self.kT_sigma > 0.0:
+            raise ValueError(
+                f"kT_sigma > 0 requires either vth_sigma > 0 or explicit path_delay_ratio "
+                f"on profile '{self.name}'."
+            )
+        return 0.0
+
     def v_th(self, temperature: float) -> float:
         """Linear temperature-dependent threshold voltage V_th(T) = V_th0 - k_T * (T - T_nom)."""
         return float(self.V_th0 - self.k_T * (temperature - self.T_nom_C))
@@ -104,9 +138,17 @@ class TechProfile:
         """Return the symmetric per-stage Vth mismatch bound for this profile."""
         lower_headroom = self.V_th0 - self.vth_floor()
         voltage_floor = self.fit_window_v[0] if self.fit_window_v is not None else self.vdd_min
-        max_vth = max(self.v_th(self.T_min_C), self.v_th(self.T_max_C))
+        kappa_bound = self.kT_delta_clip_bound()
+        max_vth = max(
+            self.v_th(self.T_min_C) + kappa_bound * abs(self.T_min_C - self.T_nom_C),
+            self.v_th(self.T_max_C) + kappa_bound * abs(self.T_max_C - self.T_nom_C),
+        )
         upper_headroom = voltage_floor - max_vth - self.overdrive_margin_V
         return max(0.0, float(min(self.vth_clip_sigma * self.vth_sigma, lower_headroom, upper_headroom)))
+
+    def kT_delta_clip_bound(self) -> float:
+        """Return the symmetric per-stage threshold-temperature-coefficient bound."""
+        return float(self.vth_clip_sigma * self.kT_sigma)
 
     def validate_operating_point(self, temperature: float, vdd: float) -> None:
         """Validate that (temperature, vdd) lies within the calibrated super-threshold domain."""
@@ -170,6 +212,7 @@ class TechProfile:
         temperature: float,
         vdd: float,
         vth_delta: Optional[np.ndarray] = None,
+        kappa_ij: Optional[np.ndarray] = None,
     ) -> Union[float, np.ndarray]:
         """Compute delay scaling S(T, Vdd) normalized to (T_nom_C, V_nom).
         """
@@ -190,7 +233,7 @@ class TechProfile:
         t_nom_k = self.T_nom_C + 273.15
         temp_term = float(np.power(t_k / t_nom_k, self.m))
 
-        if vth_delta is None:
+        if vth_delta is None and kappa_ij is None:
             v_th_nom = self.V_th0
             v_th_t = self.v_th(eff_t)
             if eff_v <= v_th_t:
@@ -208,11 +251,30 @@ class TechProfile:
             )
             return temp_term * volt_term
 
-        delta = np.asarray(vth_delta, dtype=float)
+        if kappa_ij is None:
+            kappa = None
+        else:
+            kappa = np.asarray(kappa_ij, dtype=float)
+            if not np.all(np.isfinite(kappa)):
+                raise ValueError("kappa_ij must contain only finite values.")
+
+        if vth_delta is None:
+            delta = np.zeros_like(kappa) if kappa is not None else np.array(0.0)
+        else:
+            delta = np.asarray(vth_delta, dtype=float)
+            if not np.all(np.isfinite(delta)):
+                raise ValueError("vth_delta must contain only finite values.")
+
+        if kappa is not None and kappa.shape != delta.shape:
+            raise ValueError(
+                f"kappa_ij shape {kappa.shape} must match vth_delta shape {delta.shape}."
+            )
+
         v_th_nom = self.V_th0 + delta
+        temp_delta = eff_t - self.T_nom_C
         v_th_t = self.v_th(eff_t) + delta
-        if not np.all(np.isfinite(delta)):
-            raise ValueError("vth_delta must contain only finite values.")
+        if kappa is not None:
+            v_th_t = v_th_t - kappa * temp_delta
         min_stage_vth = self.vth_floor()
         if np.any(v_th_nom < min_stage_vth):
             raise ValueError(

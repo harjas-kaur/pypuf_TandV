@@ -31,7 +31,8 @@ class SimulationMajorityLTFArray(NoisyLTFArray):
                  sigma_noise: float, seed: int, vote_count: int = 1, bias: ndarray = None,
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
                  m: Optional[float] = None, alpha: Optional[float] = None,
-                 profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
+                 profile: Optional[Union[str, Path, TechProfile]] = None,
+                 sigma_weight: Optional[float] = None) -> None:
         """
         :param weight_array: array of floats with shape(k,n)
                             Array of weights which represents the PUF stage delays.
@@ -64,6 +65,7 @@ class SimulationMajorityLTFArray(NoisyLTFArray):
             m=m,
             alpha=alpha,
             profile=profile,
+            sigma_weight=sigma_weight,
         )
 
     def eval(self, challenges: ndarray, block_size: int = None) -> ndarray:
@@ -93,11 +95,18 @@ class SimulationMajorityLTFArray(NoisyLTFArray):
         # Evaluate the sub-challenges individually
         (N, k, _) = sub_challenges.shape
         evaluated_sub_challenges = super().ltf_eval(sub_challenges)
+        prof = self.profile
+        if prof is not None:
+            s_bar = self._environment_path_scales()[2]
+            s_mean = float(s_bar.mean()) if isinstance(s_bar, ndarray) else float(s_bar)
+            sigma_eff = self.sigma_noise * s_mean
+        else:
+            sigma_eff = self.sigma_noise
 
         # Duplicate the evaluation result for each vote and add individual noise
         # Note the votes are on the first axis
         evaled_inputs = broadcast_to(evaluated_sub_challenges, (self.vote_count, N, k))
-        noise = self.random.normal(scale=self.sigma_noise, size=(self.vote_count, N, k))
+        noise = self.random.normal(scale=sigma_eff, size=(self.vote_count, N, k))
 
         # Majority vote (i.e., sign(sum(·))) along the first axis
         return sign(np_sum(sign(evaled_inputs + noise), axis=0))
@@ -156,6 +165,7 @@ class XORArbiterPUF(NoisyLTFArray):
             m=m,
             alpha=alpha,
             profile=profile,
+            sigma_weight=1.0,
         )
 
     def chain(self, idx: int) -> Simulation:
@@ -178,7 +188,11 @@ class XORArbiterPUF(NoisyLTFArray):
             m=getattr(self, 'm', None),
             alpha=getattr(self, 'alpha', None),
             profile=getattr(self, 'profile', None),
-            _vth_delta=self._vth_delta[idx:idx + 1, :] if getattr(self, '_vth_delta', None) is not None else None,
+            sigma_weight=self.sigma_weight,
+            _vth_delta_a=self._vth_delta_a[idx:idx + 1, :] if getattr(self, '_vth_delta_a', None) is not None else None,
+            _vth_delta_b=self._vth_delta_b[idx:idx + 1, :] if getattr(self, '_vth_delta_b', None) is not None else None,
+            _kappa_a=self._kappa_a[idx:idx + 1, :] if getattr(self, '_kappa_a', None) is not None else None,
+            _kappa_b=self._kappa_b[idx:idx + 1, :] if getattr(self, '_kappa_b', None) is not None else None,
         )
 
 
@@ -240,6 +254,7 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
             alpha=alpha,
             seed=noise_seed,
             profile=profile,
+            sigma_weight=1.0,
         )
 
     @property
@@ -284,9 +299,25 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
                 m=getattr(self, 'm', None),
                 alpha=getattr(self, 'alpha', None),
                 profile=getattr(self, 'profile', None),
-                _vth_delta=(
-                    self._vth_delta[:, delay_difference_pos:arbiter_point]
-                    if getattr(self, '_vth_delta', None) is not None
+                sigma_weight=self.sigma_weight,
+                _vth_delta_a=(
+                    self._vth_delta_a[:, delay_difference_pos:arbiter_point]
+                    if getattr(self, '_vth_delta_a', None) is not None
+                    else None
+                ),
+                _vth_delta_b=(
+                    self._vth_delta_b[:, delay_difference_pos:arbiter_point]
+                    if getattr(self, '_vth_delta_b', None) is not None
+                    else None
+                ),
+                _kappa_a=(
+                    self._kappa_a[:, delay_difference_pos:arbiter_point]
+                    if getattr(self, '_kappa_a', None) is not None
+                    else None
+                ),
+                _kappa_b=(
+                    self._kappa_b[:, delay_difference_pos:arbiter_point]
+                    if getattr(self, '_kappa_b', None) is not None
                     else None
                 ),
             )

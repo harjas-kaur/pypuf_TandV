@@ -396,7 +396,7 @@ def test_nominal_profile_scaling_is_identity_with_per_weight_vth_offsets() -> No
         temperature=prof.T_nom_C,
         vdd=prof.V_nom,
     )
-    assert nominal._vth_delta is not None
+    assert nominal._vth_delta_a is not None and nominal._vth_delta_b is not None
     np.testing.assert_array_equal(nominal.val(challenges), vanilla.val(challenges))
     np.testing.assert_array_equal(nominal.eval(challenges), vanilla.eval(challenges))
 
@@ -712,12 +712,14 @@ def test_bistable_vanilla_and_process_aware_modes(cls: Any, k: int) -> None:
     assert puf_proc.temperature == pytest.approx(120.0)
     assert puf_proc.vdd == pytest.approx(prof.V_nom)
 
-    # Verify val() matches manual Eq. (2) scaling on weights[:, :-1] with unscaled bias
-    s_factor = prof.scaling_factor(
-        120.0, prof.V_nom, vth_delta=puf_proc._vth_delta
-    )
+    # Verify val() matches manual per-path scaling on weights[:, :-1] with unscaled bias
+    s_a = prof.scaling_factor(120.0, prof.V_nom, vth_delta=puf_proc._vth_delta_a, kappa_ij=puf_proc._kappa_a)
+    s_b = prof.scaling_factor(120.0, prof.V_nom, vth_delta=puf_proc._vth_delta_b, kappa_ij=puf_proc._kappa_b)
+    s_bar = 0.5 * (s_a + s_b)
+    ratio = prof.resolved_path_delay_ratio()
     w_2d = raw_weights.reshape((1, -1)) if k == 1 else raw_weights
-    expected_ltf = np.einsum("ji,ni->nj", w_2d[:, :-1] * s_factor, challenges) + w_2d[:, -1]
+    scaled_w = w_2d[:, :-1] * s_bar + ratio * (s_a - s_b)
+    expected_ltf = np.einsum("ji,ni->nj", scaled_w, challenges) + w_2d[:, -1]
     expected_val = np.prod(expected_ltf, axis=1)
     assert np.allclose(puf_proc.val(challenges), expected_val)
 

@@ -51,6 +51,7 @@ class XORBistableRingPUF(LTFArray):
             m=m,
             alpha=alpha,
             profile=profile,
+            sigma_weight=1.0,  # bistable PUFs are outside the T/V delay model; keep the unit-scale convention
             vth_seed=int.from_bytes(
                 hashlib.sha256(b'XORBistableRingPUF' + weights[:, :-1].tobytes()).digest(),
                 byteorder='big',

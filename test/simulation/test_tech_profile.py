@@ -134,6 +134,30 @@ def test_tech_profile_json_roundtrip(tmp_path: Path) -> None:
     assert loaded == profile
 
 
+def test_kT_sigma_json_roundtrip_and_negative_rejection(tmp_path: Path) -> None:
+    profile = TechProfile(
+        name="kt_roundtrip",
+        source="synthetic",
+        architecture="bulk",
+        T_nom_C=25.0,
+        V_nom=1.1,
+        T_min_C=0.0,
+        T_max_C=140.0,
+        vdd_min=0.77,
+        vdd_max=1.43,
+        V_th0=0.42,
+        k_T=0.0011,
+        m=1.35,
+        alpha=1.45,
+        kT_sigma=0.00005,
+    )
+    out = profile.to_json(tmp_path / "kt_roundtrip.json")
+    assert load_tech_profile(out).kT_sigma == 0.00005
+
+    with pytest.raises(ValueError, match="kT_sigma"):
+        replace(profile, kT_sigma=-1e-4)
+
+
 def test_all_bundled_ptm_presets_load_and_normalize() -> None:
     expected = {
         "ptm_180nm_bulk",

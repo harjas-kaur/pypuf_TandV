@@ -1,12 +1,13 @@
 from contextlib import contextmanager
 import hashlib
+import math
 from pathlib import Path
 from typing import Iterator, List, NamedTuple, Optional, Union, Callable
 import warnings
 
 from numpy import prod, sign, sqrt, append, empty, ceil, \
     ones, zeros, reshape, einsum, int8, clip, \
-    concatenate, ndarray, transpose, broadcast_to, array
+    concatenate, ndarray, transpose, broadcast_to, array, asarray, mean, square
 from numpy.random import default_rng
 
 from .tech_profile import TechProfile, resolve_environment
@@ -414,7 +415,12 @@ class LTFArray(Simulation):
         bias: ndarray = None,
         profile: Optional[Union[str, Path, TechProfile]] = None,
         vth_seed: Optional[int] = None,
-        _vth_delta: Optional[ndarray] = None,
+        _vth_delta_a: Optional[ndarray] = None,
+        _vth_delta_b: Optional[ndarray] = None,
+        kappa_seed: Optional[int] = None,
+        _kappa_a: Optional[ndarray] = None,
+        _kappa_b: Optional[ndarray] = None,
+        sigma_weight: Optional[float] = None,
     ) -> None:
         """
         Initializes the LTFArray with weights, transform, combiner, bias, temperature, vdd, and profile.
@@ -438,6 +444,14 @@ class LTFArray(Simulation):
 
         # Store parameters
         self.weight_array = weight_array
+        # Typical weight scale (sigma_w). The per-path T/V term is D * (S_a - S_b) with D = R * sigma_w, so it must
+        # use the same scale as the weights. Built-in PUFs pass their generating sigma; otherwise use the RMS weight.
+        if sigma_weight is None:
+            sigma_weight = float(sqrt(mean(square(asarray(weight_array, dtype=float)))))
+        sigma_weight = float(sigma_weight)
+        if not math.isfinite(sigma_weight) or sigma_weight < 0.0:
+            raise ValueError("sigma_weight must be finite and non-negative.")
+        self.sigma_weight = sigma_weight
         self.profile = resolved.profile
         self.temperature = resolved.temperature
         self.vdd = resolved.vdd
@@ -478,28 +492,69 @@ class LTFArray(Simulation):
         self.weight_array = append(self.weight_array, self.bias, axis=1)
 
         n = self.weight_array.shape[1] - 1
-        if _vth_delta is not None:
-            self._vth_delta: Optional[ndarray] = _vth_delta
+        vth_seed_resolved = vth_seed
+        if _vth_delta_a is not None and _vth_delta_b is not None:
+            self._vth_delta_a: Optional[ndarray] = _vth_delta_a
+            self._vth_delta_b: Optional[ndarray] = _vth_delta_b
         elif self.profile is not None and getattr(self.profile, 'vth_sigma', 0.0) > 0:
             vth_seed_resolved = (
                 vth_seed
                 if vth_seed is not None
                 else int.from_bytes(hashlib.sha256(self.weight_array.tobytes()).digest(), byteorder='big')
             )
-            delta = default_rng(vth_seed_resolved).normal(0.0, self.profile.vth_sigma, size=(k, n))
+            seed_a = int.from_bytes(
+                hashlib.sha256(f"{vth_seed_resolved}:path_a".encode("utf-8")).digest(),
+                byteorder="big",
+            )
+            seed_b = int.from_bytes(
+                hashlib.sha256(f"{vth_seed_resolved}:path_b".encode("utf-8")).digest(),
+                byteorder="big",
+            )
+            delta_a = default_rng(seed_a).normal(0.0, self.profile.vth_sigma, size=(k, n))
+            delta_b = default_rng(seed_b).normal(0.0, self.profile.vth_sigma, size=(k, n))
             bound = self.profile.vth_delta_clip_bound()
             if bound < self.profile.vth_sigma:
-                clipped_count = int((abs(delta) > bound).sum())
-                clipped_fraction = clipped_count / delta.size if delta.size else 0.0
+                clipped_count = int((abs(delta_a) > bound).sum() + (abs(delta_b) > bound).sum())
+                total_count = delta_a.size + delta_b.size
+                clipped_fraction = clipped_count / total_count if total_count else 0.0
                 warnings.warn(
                     f"TechProfile '{self.profile.name}' Vth clip bound is below 1 sigma; "
-                    f"{clipped_fraction:.1%} of devices ({clipped_count}/{delta.size}) will sit on a clip.",
+                    f"{clipped_fraction:.1%} of devices ({clipped_count}/{total_count}) will sit on a clip.",
                     UserWarning,
                     stacklevel=2,
                 )
-            self._vth_delta = clip(delta, -bound, bound)
+            self._vth_delta_a = clip(delta_a, -bound, bound)
+            self._vth_delta_b = clip(delta_b, -bound, bound)
         else:
-            self._vth_delta = None
+            self._vth_delta_a = None
+            self._vth_delta_b = None
+
+        if _kappa_a is not None and _kappa_b is not None:
+            self._kappa_a: Optional[ndarray] = _kappa_a
+            self._kappa_b: Optional[ndarray] = _kappa_b
+        elif self.profile is not None and getattr(self.profile, 'kT_sigma', 0.0) > 0:
+            if kappa_seed is not None:
+                kappa_base = str(kappa_seed).encode("utf-8")
+            elif vth_seed_resolved is not None:
+                kappa_base = f"{vth_seed_resolved}:kappa".encode("utf-8")
+            else:
+                kappa_base = b"kappa:" + self.weight_array.tobytes()
+            k_seed_a = int.from_bytes(hashlib.sha256(kappa_base + b":a").digest(), byteorder="big")
+            k_seed_b = int.from_bytes(hashlib.sha256(kappa_base + b":b").digest(), byteorder="big")
+            k_bound = self.profile.kT_delta_clip_bound()
+            self._kappa_a = clip(
+                default_rng(k_seed_a).normal(0.0, self.profile.kT_sigma, size=(k, n)),
+                -k_bound,
+                k_bound,
+            )
+            self._kappa_b = clip(
+                default_rng(k_seed_b).normal(0.0, self.profile.kT_sigma, size=(k, n)),
+                -k_bound,
+                k_bound,
+            )
+        else:
+            self._kappa_a = None
+            self._kappa_b = None
 
     @property
     def challenge_length(self) -> int:
@@ -564,19 +619,31 @@ class LTFArray(Simulation):
         """
         return append(sub_challenges, array(1, dtype=cls._BIT_TYPE))  # note this creates a copy :-(
 
-    def _environment_scaling_factor(self) -> Union[float, ndarray]:
+    def _environment_path_scales(self) -> tuple:
         prof = self.profile
         if prof is None:
-            return 1.0
+            return (1.0, 1.0, 1.0)
         eff_t = prof.T_nom_C if self.temperature is None else self.temperature
         eff_v = prof.V_nom if self.vdd is None else self.vdd
-        return prof.scaling_factor(
+        s_a = prof.scaling_factor(
             eff_t,
             eff_v,
-            vth_delta=getattr(self, '_vth_delta', None),
+            vth_delta=getattr(self, '_vth_delta_a', None),
+            kappa_ij=getattr(self, '_kappa_a', None),
         )
+        s_b = prof.scaling_factor(
+            eff_t,
+            eff_v,
+            vth_delta=getattr(self, '_vth_delta_b', None),
+            kappa_ij=getattr(self, '_kappa_b', None),
+        )
+        s_bar = 0.5 * (s_a + s_b)
+        return (s_a, s_b, s_bar)
 
-    def ltf_eval(self, sub_challenges: ndarray, _scaling_factor: Optional[Union[float, ndarray]] = None) -> ndarray:
+    def _environment_scaling_factor(self) -> Union[float, ndarray]:
+        return self._environment_path_scales()[2]
+
+    def ltf_eval(self, sub_challenges: ndarray, _path_scales: Optional[tuple] = None) -> ndarray:
         r"""
         Given an array of :math:`N` groups of :math:`k` sub-challenges of bit length :math:`n` each, this function
         computes for the :math:`j`-th group of :math:`k`
@@ -597,12 +664,13 @@ class LTFArray(Simulation):
         assert sub_challenges.shape[1:] == (k, n), \
             f'Sub-challenges shape {sub_challenges.shape} does not match expected (N, {k}, {n}).'
 
-        scaling_factor = self._environment_scaling_factor() if _scaling_factor is None else _scaling_factor
-
-        # 2. Apply the scaling factor to the main delay weights (all columns except the last one)
-        # The scaling_factor must be broadcastable to the shape of the weights.
         weights = self.weight_array[:, :-1]
-        scaled_weights = weights * scaling_factor
+        if self.profile is None and _path_scales is None:
+            scaled_weights = weights
+        else:
+            s_a, s_b, s_bar = self._environment_path_scales() if _path_scales is None else _path_scales
+            ratio = self.profile.resolved_path_delay_ratio() if self.profile is not None else 0.0
+            scaled_weights = weights * s_bar + ratio * self.sigma_weight * (s_a - s_b)
 
         # 3. Perform the calculation with the newly scaled weights
         unbiased_scaled_sum = einsum('ji,...ji->...j', scaled_weights, sub_challenges, optimize=True)
@@ -639,7 +707,12 @@ class NoisyLTFArray(LTFArray):
         alpha: Optional[float] = None,
         profile: Optional[Union[str, Path, TechProfile]] = None,
         vth_seed: Optional[int] = None,
-        _vth_delta: Optional[ndarray] = None,
+        _vth_delta_a: Optional[ndarray] = None,
+        _vth_delta_b: Optional[ndarray] = None,
+        kappa_seed: Optional[int] = None,
+        _kappa_a: Optional[ndarray] = None,
+        _kappa_b: Optional[ndarray] = None,
+        sigma_weight: Optional[float] = None,
     ):
         resolved_vth_seed = (
             vth_seed
@@ -657,7 +730,12 @@ class NoisyLTFArray(LTFArray):
             alpha=alpha,
             profile=profile,
             vth_seed=resolved_vth_seed,
-            _vth_delta=_vth_delta,
+            _vth_delta_a=_vth_delta_a,
+            _vth_delta_b=_vth_delta_b,
+            kappa_seed=kappa_seed,
+            _kappa_a=_kappa_a,
+            _kappa_b=_kappa_b,
+            sigma_weight=sigma_weight,
         )
         self.sigma_noise = sigma_noise
         self._seed = seed
@@ -673,9 +751,10 @@ class NoisyLTFArray(LTFArray):
         """
         prof = self.profile
         if prof is not None:
-            scaling_factor = self._environment_scaling_factor()
-            evaled_inputs = super().ltf_eval(sub_challenges, _scaling_factor=scaling_factor)
-            S_mean = float(scaling_factor.mean()) if isinstance(scaling_factor, ndarray) else float(scaling_factor)
+            path_scales = self._environment_path_scales()
+            evaled_inputs = super().ltf_eval(sub_challenges, _path_scales=path_scales)
+            s_bar = path_scales[2]
+            S_mean = float(s_bar.mean()) if isinstance(s_bar, ndarray) else float(s_bar)
             sigma_eff = self.sigma_noise * S_mean
         else:
             evaled_inputs = super().ltf_eval(sub_challenges)

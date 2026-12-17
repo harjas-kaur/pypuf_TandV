@@ -104,8 +104,9 @@ def test_B8_scaling_rejects_nonpositive_stage_threshold() -> None:
     )
     with pytest.warns(UserWarning, match="will sit on a clip"):
         puf = XORArbiterPUF(n=64, k=4, seed=19, profile=profile)
-    assert puf._vth_delta is not None
-    assert np.all(profile.V_th0 + puf._vth_delta >= max(0.1, 0.3 * profile.V_th0))
+    assert puf._vth_delta_a is not None and puf._vth_delta_b is not None
+    assert np.all(profile.V_th0 + puf._vth_delta_a >= max(0.1, 0.3 * profile.V_th0))
+    assert np.all(profile.V_th0 + puf._vth_delta_b >= max(0.1, 0.3 * profile.V_th0))
 
     delta = np.array([[-profile.V_th0]])
     with pytest.raises(ValueError, match=r"V_th0 \+ vth_delta must be at least"):

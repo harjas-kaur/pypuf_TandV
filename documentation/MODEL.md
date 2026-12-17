@@ -15,28 +15,62 @@ For profile nominal values `(T_nom_C, V_nom)`, the linear threshold model is
 
 $$V_{\mathrm{th}}(T) = V_{\mathrm{th0}} - k_T (T - T_{\mathrm{nom},C}).$$
 
-If `vth_sigma > 0`, an independent manufacturing offset is drawn once per
-weight at construction, with shape `(k, n)`, and clipped to the profile's
-`vth_delta_clip_bound()`:
+If `vth_sigma > 0`, two independent per-path manufacturing offsets ($p \in \{a, b\}$)
+are drawn once per weight at construction from separate deterministic RNG streams,
+each with shape `(k, n)`, and clipped to the profile's `vth_delta_clip_bound()`:
 
-$$\Delta_{ij} \sim \mathcal{N}(0,\mathrm{vth\_sigma}^2).$$
+$$\Delta^p_{ij} \sim \mathcal{N}(0,\mathrm{vth\_sigma}^2).$$
 
-Each weight's scaling factor is
+Temperature is essentially uniform across a compact PUF, but each transistor's
+threshold temperature coefficient varies with process effects such as doping,
+effective length, and oxide variation. `kT_sigma` models that per-path spread
+as an independent calibration parameter:
 
 $$
-S_{ij}(T,V) =
+\kappa^p_{ij} \sim \mathcal{N}(0,\mathrm{kT\_sigma}^2),
+\qquad |\kappa^p_{ij}| \le \mathrm{vth\_clip\_sigma}\,\mathrm{kT\_sigma}.
+$$
+
+Each path's threshold is
+
+$$
+V^p_{\mathrm{th},ij}(T)
+= V_{\mathrm{th0}}+\Delta^p_{ij}
+- (k_T+\kappa^p_{ij})(T-T_{\mathrm{nom},C}).
+$$
+
+`kT_sigma` has no PDK-card value; it is a calibration parameter and defaults
+to `0.0` V/K. Calibrating against Lee et al. (2004) (`4.8%` GRR error at
+$T_{\mathrm{nom}} + 40\,^\circ\mathrm{C}$ on `ptm_180nm_bulk`, `noisiness=0.02`,
+provisional `kt_device` profile) yields `kT_sigma = 0.0577 mV/K`
+(`kT_sigma / k_T = 0.060`).
+
+Each path's scaling factor is
+
+$$
+S^p_{ij}(T,V) =
 \left(\frac{T_K}{T_{\mathrm{nom},K}}\right)^m
 \left(\frac{V}{V_{\mathrm{nom}}}\right)
 \left(
-\frac{V_{\mathrm{nom}}-V_{\mathrm{th0}}-\Delta_{ij}}
-{V-V_{\mathrm{th}}(T)-\Delta_{ij}}
+\frac{V_{\mathrm{nom}}-V_{\mathrm{th0}}-\Delta^p_{ij}}
+{V-V^p_{\mathrm{th},ij}(T)}
 \right)^\alpha,
 $$
 
-where `T_K = T + 273.15` and `T_nom_K = T_nom_C + 273.15`. The normalization
-uses each weight's own nominal threshold, so `S_ij(T_nom_C, V_nom) = 1` for
-every offset. `LTFArray` multiplies each non-bias weight by its corresponding
-`S_ij`. The bias is a fixed offset and is **not scaled**.
+where `T_K = T + 273.15` and `T_nom_K = T_nom_C + 273.15`. Physically, $(T, V)$
+scale each path delay $D$ (not the small difference $w_{ij} = D_a - D_b$). Defining
+the path-delay ratio $R = D / \sigma_w$ ($\sigma_w$ is the typical weight scale: 1 for the built-in PUFs; for a user-built LTFArray it is the optional `sigma_weight` argument, defaulting to the RMS of the supplied weights) from
+Pelgrom mismatch of one path element ($\sigma_{\mathrm{rel}} = \alpha\,\mathrm{vth\_sigma}/(V_{\mathrm{nom}} - V_{\mathrm{th0}})$,
+$R = 1 / (\sqrt{2}\,\sigma_{\mathrm{rel}})$, or an explicit JSON `path_delay_ratio`),
+each weight scales as
+
+$$
+w_{ij}(T,V) = w_{ij}\,\bar{S}_{ij} + R\,\sigma_w\,(S^a_{ij} - S^b_{ij}),
+\qquad \bar{S}_{ij} = \frac{S^a_{ij} + S^b_{ij}}{2}.
+$$
+
+At `(T_nom_C, V_nom)`, $S^p_{ij} = 1$ so $w_{ij}(T_{\mathrm{nom},C}, V_{\mathrm{nom}}) = w_{ij}$
+exactly. The bias is a fixed offset and is **not scaled**.
 
 Noise is Gaussian with a user-selected standard deviation. For random
 weights, `sigma_noise = sqrt(n) * sigma_w * noisiness`; under an active
@@ -47,10 +81,11 @@ $$
 \sigma_{\mathrm{noise}} S_{\mathrm{mean}}.
 $$
 
-Here `S_mean` is the mean of the `(k, n)` scaling array, or the scalar
-`S` when no per-weight array is active. At the nominal point
-`S_mean = 1`, so `sigma_eff = sigma_noise`. Vanilla mode has no active
-environment and keeps `sigma_eff = sigma_noise`.
+Here `S_mean` is the mean of the `(k, n)` mean-path scaling array $\bar{S}_{ij}$,
+or the scalar `S` when no per-weight array is active. `SimulationMajorityLTFArray.majority_vote`
+uses the same $\sigma_{\mathrm{eff}}$ rule. At the nominal point `S_mean = 1`, so
+`sigma_eff = sigma_noise`. Vanilla mode has no active environment and keeps
+`sigma_eff = sigma_noise`.
 
 This is a modeling assumption: noise is a user parameter assumed to scale
 with delay; no separate temperature/voltage noise physics is modelled.
@@ -61,11 +96,24 @@ with delay; no separate temperature/voltage noise physics is modelled.
 operational point `(T, V)` with a nominal reference.  In the silicon-style
 definition, the nominal reference is the majority vote of noisy reads at
 nominal conditions.  `nominal_reference(puf_instance, N, seed, votes=11)`
-creates this reference, and `reliability_at_point(puf_instance, reference)`
+creates this reference using a noise stream derived independently from
+`(seed, 'nominal_reference')` (leaving the instance's own noise PRNG state
+untouched), and `reliability_at_point(puf_instance, reference)`
 measures the resulting reliability.  The default 11-read convention follows
 Lee et al. (2004); one read is obtained with `votes=1`.  With noise enabled,
 GRR at nominal conditions is below 1 even though there is no environmental
 drift.
+
+### Silicon validation (`kT_sigma = 0.0577 mV/K`, provisional `kt_device` profiles)
+
+| Quantity | Silicon reference | Model (mean ± 95% CI) | Status |
+|---|---|---|---|
+| Calibration (`ptm_180nm_bulk`, `+40°C`, `noisiness=0.02`) | Lee 2004: `4.8%` | `4.799%` | Calibrated |
+| Nominal (`ptm_180nm_bulk`, `noisiness=0.02` / `0.03`) | Lee 2004: `0.7%`; FPGA: `0.45–1.58%` | `0.704% ± 0.035%` / `1.055% ± 0.057%` | Pass |
+| `±2% VDD` at `25°C` (`ptm_180nm_bulk`, `noisiness=0.02`) | Lee 2004: `3.7%` | `1.072% ± 0.052%` (`-2%`), `1.062% ± 0.053%` (`+2%`) | Below silicon (~3.5×) |
+| Box `0..85°C × ±10% V` (`65nm_lp`, `45nm_*`, `noisiness=0.02`) | Katzenbeisser 2012: `< 10%` | `7.515%–8.974%` (`45nm_lp`: `10.152% ± 0.588%`) | Pass (4/5 `<10%`, `45nm_lp` at `10%`) |
+| 4-XOR parity (`180nm_bulk`, `+40°C` / `-2% VDD`) | `(1-(1-2p)^4)/2`: `16.606%` / `4.150%` | `16.422% ± 0.368%` / `4.131% ± 0.108%` | Pass |
+| LRR (`180nm_bulk`, `noisiness=0.02`, nom / `+40°C` / `-10% V`) | Flat by design | `99.069%` / `99.072%` / `99.088%` (±`0.04%`) | Pass |
 
 **Local reference reliability (LRR)** compares two independent noisy reads at
 the same operational point, isolating intrinsic read-to-read noise from
@@ -96,6 +144,8 @@ pp. 176-179.
 | `V_th0` | JSON | Delay-fit threshold at `T_nom_C`; used by the threshold and scaling equations. | V |
 | `k_T` | JSON | Linear temperature coefficient of threshold voltage. | V/K |
 | `vth_sigma` | JSON | Standard deviation of per-weight threshold offsets; zero disables offset draws. | V |
+| `kT_sigma` | JSON, default `0.0` | Calibration standard deviation of per-path threshold-temperature coefficients; no PDK-card value. | V/K |
+| `path_delay_ratio` | JSON, optional | Explicit path-delay ratio $R = D/\sigma_w$; if omitted, derived from `1/(sqrt(2)*sigma_rel)`. | — |
 | `vth_clip_sigma` | JSON, default `3.0` | Multiplier on `vth_sigma` in the symmetric clip bound. | — |
 | `vth_floor_abs_V` | JSON, default `0.1` | Absolute component of the minimum stage-threshold floor. | V |
 | `vth_floor_frac` | JSON, default `0.3` | Fraction of `V_th0` used by the minimum stage-threshold floor. | — |
