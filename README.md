@@ -100,30 +100,43 @@ start with the
 [pypuf hello world](https://pypuf.readthedocs.io/en/latest/#getting-started) in
 the [pypuf documentation](https://pypuf.readthedocs.org/).
 
+### Installation
+
 ```bash
-git clone https://github.com/harjas-kaur/pypuf_TandV.git
-cd pypuf_TandV
-pip install -r requirements.txt
+# Core simulation & metrics (Python >= 3.9)
+pip install -e .
+
+# With TensorFlow-based ML attacks (LRAttack2021, MLPAttack2021; Python 3.9–3.12)
+pip install -e ".[ml]"
+
+# With plotting or development tools
+pip install -e ".[plot,dev]"
 ```
+
+### Quick Example
 
 ```python
 from pypuf.io import random_inputs
-from pypuf.simulation import ArbiterPUF
-from pypuf.simulation.temp_voltage import PhysicalFactors
+from pypuf.metrics import nominal_reference, reliability_at_point
+from pypuf.simulation import ArbiterPUF, load_tech_profile
 
-# Compute the Alpha-Power Law delay-scaling factor at 85°C, 0.9V
-pf = PhysicalFactors(temperature=85.0, vdd=0.9)
-scale = pf.process()
+# Instantiate a process-aware Arbiter PUF at nominal conditions
+profile = load_tech_profile("ptm_45nm_hp")
+puf = ArbiterPUF(n=64, seed=1, noisiness=0.02, profile=profile)
 
-# Instantiate an environment-aware Arbiter PUF and evaluate challenges
-puf = ArbiterPUF(n=64, seed=1, noisiness=0.05, temperature=85.0, vdd=0.9)
-challenges = random_inputs(n=64, N=10, seed=42)
-responses = puf.eval(challenges)
+# Build a 11-read majority-voted nominal reference (Lee et al., 2004)
+ref = nominal_reference(puf, N=1000, seed=42, votes=11)
+
+# Evaluate GRR at a shifted (T, V) corner using temporary environment override
+with puf._temporary_env(temperature=85.0, vdd=0.9):
+    grr = float(reliability_at_point(puf, ref)[0])
+print(f"GRR at (85°C, 0.9V): {grr * 100:.2f}%")
 ```
 
 `eval(challenges)` uses the environment configured on the PUF instance and
 accepts no environment overrides. Use `puf.r_eval(..., temperature=..., vdd=...)`
-for temporary environment overrides that are restored after evaluation.
+or `with puf._temporary_env(temperature=..., vdd=...):` for temporary overrides
+that are restored after evaluation.
 
 ## Technology Profiles
 
@@ -143,21 +156,24 @@ Profiles marked `usable=false` are rejected by `load_tech_profile` unless
 use their `vdd_min`/`vdd_max` bounds.
 
 ```python
-from pypuf.simulation import ArbiterPUF
-from pypuf.simulation.tech_profile import load_tech_profile
+from pypuf.simulation import ArbiterPUF, load_tech_profile
 
 profile = load_tech_profile("ptm_65nm_lp")
-puf = ArbiterPUF(n=64, seed=1, profile=profile)
+puf = ArbiterPUF(n=64, seed=1, noisiness=0.02, profile=profile)
 ```
 
-For custom model cards, see [PTM extraction and custom PDK use](documentation/PTM_EXTRACTION_METHODOLOGY.md#9-using-your-own-pdk).
+For model equations and custom PDK extraction, see
+[the model documentation](documentation/MODEL.md) and
+[PTM extraction and custom PDK use](documentation/PTM_EXTRACTION_METHODOLOGY.md#9-using-your-own-pdk).
 
 ## Repository Structure
 
-- `pypuf/simulation/temp_voltage.py` — `PhysicalFactors` Alpha-Power Law delay-scaling model
-- `pypuf/simulation/base.py` — environment-aware `LTFArray` / `NoisyLTFArray` evaluation
-- `pypuf/simulation/delay.py` — delay-based PUF architectures (`ArbiterPUF`, `XORArbiterPUF`, etc.) accepting `temperature`, `vdd`, `m`, and `alpha`
-- `test/simulation/` — unit tests for simulation and environmental modeling (`test_temp_voltage.py`, `test_base.py`, `test_delay.py`)
+- `pypuf/simulation/tech_profile.py` — `TechProfile` Alpha-Power Law parameters, per-device mismatch, and `load_tech_profile` / `resolve_environment`
+- `pypuf/simulation/base.py` — environment-aware `LTFArray` / `NoisyLTFArray` per-path delay scaling (`w' = w*S_bar + R*sigma_weight*(S_a - S_b)`)
+- `pypuf/simulation/delay.py` — delay-based PUF architectures (`ArbiterPUF`, `XORArbiterPUF`, etc.) accepting `profile`, `temperature`, `vdd`, `m`, and `alpha`
+- `pypuf/metrics/common.py` — `nominal_reference` and `reliability_at_point` silicon-style reliability metrics
+- `pypuf/attack/` — built-in modeling attacks (`LRAttack2021`, `MLPAttack2021`, `LMNAttack`, `LeastSquaresRegression`)
+- `test/simulation/` — unit tests for simulation, profiles, mismatch, noise scaling, and environmental modeling
 
 ## Paper
 

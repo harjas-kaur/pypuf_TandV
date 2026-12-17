@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pypuf-tandv"
+version = "0.1.0"
+description = "Process-, temperature-, and voltage-aware PUF simulator extending pypuf."
+readme = "README.md"
+license = {text = "GPL-3.0-or-later"}
+requires-python = ">=3.9"
+authors = [
+    {name = "Harjas Kaur"},
+    {name = "Nils Wisiol", email = "pypuf@nils-wisiol.de"},
+]
+keywords = ["PUF", "hardware-security", "pypuf", "temperature", "voltage", "process-variation"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU General Public License v3 or later (GPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = [
+    "numpy>=1.18",
+    "scipy>=1.5",
+    "more_itertools",
+    "memory_profiler",
+]
+
+[project.optional-dependencies]
+ml = ["tensorflow>=2.4"]
+plot = ["matplotlib>=3.5"]
+dev = ["pytest>=7.0", "flake8", "xdoctest"]
+all = ["tensorflow>=2.4", "matplotlib>=3.5"]
+
+[project.urls]
+Homepage = "https://github.com/harjas-kaur/pypuf_TandV"
+Upstream = "https://github.com/nils-wisiol/pypuf"
+
+[tool.setuptools.packages.find]
+include = ["pypuf*"]
+
+[tool.setuptools.package-data]
+"pypuf.simulation" = ["tech_profiles/*.json"]

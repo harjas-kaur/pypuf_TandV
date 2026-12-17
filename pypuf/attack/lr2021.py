@@ -167,6 +167,6 @@ class LRAttack2021(OfflineAttack):
         for l in range(k):
             layer_weights = keras_model.layers[l + 1].get_weights()
             weights[l] = layer_weights[0][:, 0]
-            bias[l] = layer_weights[1]
+            bias[l] = layer_weights[1][0]
 
         return LTFArray(weight_array=weights, bias=bias, transform=XORArbiterPUF.transform_atf)

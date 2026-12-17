@@ -1,11 +1,5 @@
-numpy
-setuptools
-flake8
-xdoctest
-sphinx
-sphinx_rtd_theme
-scipy
-memory_profiler
-pytest
-tensorflow~=2.5.0
+numpy>=1.18
+scipy>=1.5
 more_itertools
+memory_profiler
+pytest>=7.0

@@ -1,24 +1,9 @@
-from distutils.core import setup
-
-import setuptools
+from setuptools import find_packages, setup
 
 setup(
-    name='pypuf',
-    version='3.2.1',
-    packages=setuptools.find_packages(),
-    package_data={'pypuf.simulation': ['tech_profiles/*.json']},
+    name="pypuf-tandv",
+    version="0.1.0",
+    packages=find_packages(include=["pypuf*"]),
+    package_data={"pypuf.simulation": ["tech_profiles/*.json"]},
     include_package_data=True,
-    long_description=open('README.md').read(),
-    long_description_content_type="text/markdown",
-    url="https://github.com/nils-wisiol/pypuf",
-    license='GNU General Public License Version 3',
-    maintainer='Nils Wisiol',
-    maintainer_email='pypuf@nils-wisiol.de',
-    install_requires=[
-        'memory_profiler',
-        'numpy>=1.18',
-        'scipy>=1.5',
-        'tensorflow~=2.4.0',
-        'more_itertools',
-    ],
 )

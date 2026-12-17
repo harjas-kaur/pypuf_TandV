@@ -168,8 +168,9 @@ class MLPAttack2021(OfflineAttack):
 
         # build network
         model = tf.keras.Sequential()
+        model.add(tf.keras.Input(shape=(self.crps.challenge_length,)))
         model.add(tf.keras.layers.Dense(self.net[0], activation=self.activation_hl,
-                                        input_dim=self.crps.challenge_length, kernel_initializer='random_normal'))
+                                        kernel_initializer='random_normal'))
         for layer in self.net[1:]:
             model.add(tf.keras.layers.Dense(layer, activation=self.activation_hl))
         model.add(tf.keras.layers.Dense(1, activation='tanh'))
