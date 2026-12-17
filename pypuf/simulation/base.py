@@ -1,3 +1,5 @@
+"""Core simulation base classes, ``LTFArray``, ``NoisyLTFArray``, and ``XORPUF``."""
+
 from contextlib import contextmanager
 import hashlib
 import math
@@ -286,6 +288,7 @@ class LTFArray(Simulation):
 
     @classmethod
     def combiner_xor(cls, responses: ndarray) -> ndarray:
+        """Combine parallel LTF outputs by taking their element-wise product (XOR in {-1, +1})."""
         return prod(responses, axis=1)
 
     @classmethod
@@ -558,10 +561,12 @@ class LTFArray(Simulation):
 
     @property
     def challenge_length(self) -> int:
+        """Return the number of challenge bits accepted by this LTFArray."""
         return self.weight_array.shape[1] - 1
 
     @property
     def response_length(self) -> int:
+        """Return the response length (always 1 for LTFArray)."""
         return 1
 
     @property
@@ -578,6 +583,7 @@ class LTFArray(Simulation):
         return (self.weight_array[:, -1] != 0).any()
 
     def eval(self, challenges: ndarray, block_size: Optional[int] = 10**6) -> ndarray:
+        """Evaluate binary {-1, +1} responses for ``challenges`` in memory-bounded blocks."""
         N = challenges.shape[0]
         block_size = block_size or N
         responses = empty(shape=(N,), dtype=challenges.dtype)
@@ -587,6 +593,7 @@ class LTFArray(Simulation):
         return responses
 
     def eval_block(self, challenges: ndarray) -> ndarray:
+        """Evaluate sign-thresholded {-1, +1} responses for a single challenge block."""
         return sign(self.val(challenges))
 
     def val(self, challenges: ndarray) -> ndarray:
@@ -779,14 +786,18 @@ class XORPUF(Simulation):
 
     @property
     def challenge_length(self) -> int:
+        """Return the shared challenge length of the underlying simulations."""
         return self.simulations[0].challenge_length
 
     @property
     def response_length(self) -> int:
+        """Return the shared response length of the underlying simulations."""
         return self.simulations[0].response_length
 
     def val(self, challenges: ndarray) -> ndarray:
+        """Return the product of real-valued outputs across all sub-simulations."""
         return prod([s.val(challenges) for s in self.simulations], axis=0)
 
     def eval(self, challenges: ndarray) -> ndarray:
+        """Return the XOR-combined {-1, +1} responses across all sub-simulations."""
         return prod([s.eval(challenges) for s in self.simulations], axis=0)

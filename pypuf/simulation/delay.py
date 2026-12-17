@@ -1,3 +1,5 @@
+"""Delay-based PUF simulation architectures (Arbiter, XOR, Feed-Forward, Lightweight Secure, Permutation, Interpose)."""
+
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple, Union
 
@@ -69,6 +71,7 @@ class SimulationMajorityLTFArray(NoisyLTFArray):
         )
 
     def eval(self, challenges: ndarray, block_size: int = None) -> ndarray:
+        """Evaluate binary {-1, +1} responses using majority voting (without block splitting)."""
         # TODO Add block-wise eval support. It seems to work, but it changes the noise, as the noise PRNG will be called
         #  differently.
         assert block_size is None, f'{self.__class__.__name__} currently does not support block-wise evaluation.'
@@ -259,11 +262,13 @@ class FeedForwardArbiterPUF(NoisyLTFArray):
 
     @property
     def challenge_length(self) -> int:
+        """Return the external challenge length :math:`n` excluding feed-forward bits."""
         return self.weight_array.shape[1] - 1 - len(self.ff)
 
     n = challenge_length
 
     def val(self, challenges: ndarray) -> ndarray:
+        """Evaluate real-valued arbiter delay differences with feed-forward loops."""
         (N, n) = challenges.shape
         ff = sorted(self.ff, key=lambda loop: loop[0])  # loops sorted by arbiter point
         feed_points = {feed_point for _, feed_point in ff}  # set of all feed points
@@ -405,6 +410,7 @@ class XORFeedForwardArbiterPUF(XORPUF):
 
 
 class ArbiterPUF(XORArbiterPUF):
+    """Single-chain Arbiter PUF (:class:`XORArbiterPUF` with ``k=1``) supporting PVT profiles."""
 
     def __init__(self, n: int, seed: int = None, transform: Union[Callable, str] = None, noisiness: float = 0,
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
@@ -505,6 +511,7 @@ class LightweightSecurePUF(XORArbiterPUF):
 
 
 class RandomTransformationPUF(XORArbiterPUF):
+    """XOR Arbiter PUF with independent random challenge transformations per chain."""
 
     @classmethod
     def transform_random(cls, challenges: ndarray, k: int) -> ndarray:
@@ -547,6 +554,7 @@ class RandomTransformationPUF(XORArbiterPUF):
 
 
 class PermutationPUF(XORArbiterPUF):
+    """XOR Arbiter PUF using fixed per-chain bit permutations of the challenge."""
 
     FIXED_PERMUTATION_SEEDS = {
         16: [2989, 2992, 3063, 3068, 3842, 4128, 5490, 24219, 144312, 469287],
@@ -849,10 +857,12 @@ class InterposePUF(Simulation):
 
     @property
     def challenge_length(self) -> int:
+        """Return the challenge length :math:`n` accepted by the upper and lower PUFs."""
         return self.up.challenge_length
 
     @property
     def response_length(self) -> int:
+        """Return the response length of the lower XOR Arbiter PUF."""
         return self.down.response_length
 
     def _interpose_bits(self, challenges: ndarray) -> ndarray:
@@ -860,6 +870,7 @@ class InterposePUF(Simulation):
         return self.up.eval(challenges).reshape(N, 1)
 
     def eval(self, challenges: ndarray) -> ndarray:
+        """Evaluate the Interpose PUF by inserting the upper PUF bit into the lower PUF challenge."""
         (N, n) = challenges.shape
         interpose_bits = self._interpose_bits(challenges)
         down_challenges = concatenate(

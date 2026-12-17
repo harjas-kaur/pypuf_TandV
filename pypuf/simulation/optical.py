@@ -1,3 +1,5 @@
+"""Integrated Optical PUF simulation model."""
+
 from numpy import ndarray
 import numpy as np
 
@@ -42,11 +44,14 @@ class IntegratedOpticalPUF(Simulation):
 
     @property
     def challenge_length(self) -> int:
+        """Return the number of challenge bits :math:`n`."""
         return self.n
 
     @property
     def response_length(self) -> int:
+        """Return the number of response pixels :math:`m`."""
         return self.m
 
     def eval(self, challenges: ndarray) -> ndarray:
+        """Evaluate optical intensity responses for the given challenges."""
         return np.abs(challenges @ self.T)**2

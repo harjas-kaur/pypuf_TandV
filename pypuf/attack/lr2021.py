@@ -1,3 +1,5 @@
+"""Logistic Regression modeling attack for XOR Arbiter PUFs using TensorFlow."""
+
 from typing import Optional
 
 import numpy as np
@@ -23,12 +25,14 @@ class LRAttack2021(OfflineAttack):
     """
 
     class AccuracyStop(tf.keras.callbacks.Callback):
+        """Keras callback that stops training once validation accuracy exceeds a threshold."""
 
         def __init__(self, stop_validation_accuracy: float) -> None:
             super().__init__()
             self.stop_validation_accuracy = stop_validation_accuracy
 
         def on_epoch_end(self, epoch: int, logs: dict = None) -> None:
+            """Stop training if ``val_accuracy`` exceeds ``stop_validation_accuracy``."""
             if float(logs.get('val_accuracy')) > self.stop_validation_accuracy:
                 self.model.stop_training = True
 
@@ -82,10 +86,12 @@ class LRAttack2021(OfflineAttack):
 
     @staticmethod
     def loss(y_true: tf.Tensor, y_pred: tf.Tensor) -> tf.Tensor:
+        """Binary cross-entropy loss mapped from ``{-1, +1}`` labels to ``{0, 1}``."""
         return tf.keras.losses.binary_crossentropy(.5 - .5 * y_true, .5 - .5 * y_pred)
 
     @staticmethod
     def accuracy(y_true: tf.Tensor, y_pred: tf.Tensor) -> tf.Tensor:
+        """Binary classification accuracy mapped from ``{-1, +1}`` labels to ``{0, 1}``."""
         return tf.keras.metrics.binary_accuracy(.5 - .5 * y_true, .5 - .5 * y_pred)
 
     def fit(self) -> Simulation:

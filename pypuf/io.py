@@ -1,3 +1,5 @@
+"""Challenge/response dataset containers, random input generators, and public PUF dataset loaders."""
+
 import logging
 import urllib.error
 import urllib.request
@@ -76,11 +78,13 @@ class ChallengeInformationSet:
         return (self.challenges == other.challenges).all() and (self.information == other.information).all()
 
     def random_subset(self, N: Union[int, float]) -> object:
+        """Return a random subset of ``N`` items (or fraction ``N < 1``) without replacement."""
         if N < 1:
             N = int(self.N * N)
         return self[sample(range(self.N), N)]
 
     def block_subset(self, i: int, total: int) -> object:
+        """Return the ``i``-th contiguous block out of ``total`` equal-sized blocks."""
         return self[int(i / total * self.N):int((i + 1) / total * self.N)]
 
     def save(self, f: str) -> None:
@@ -108,9 +112,11 @@ class ChallengeInformationSet:
 
 
 class ChallengeResponseSet(ChallengeInformationSet):
+    """Container pairing PUF challenges with their measured or simulated responses."""
 
     @classmethod
     def from_simulation(cls, instance: Simulation, N: int, seed: int, r: int = 1) -> ChallengeInformationSet:
+        """Generate ``N`` random challenges using ``seed`` and evaluate ``instance`` ``r`` times."""
         challenges = random_inputs(instance.challenge_length, N, seed)
         crp_set = cls(
             challenges=challenges,
@@ -151,14 +157,17 @@ class ChallengeResponseSet(ChallengeInformationSet):
 
 
 class ChallengeReliabilitySet(ChallengeInformationSet):
+    """Container pairing PUF challenges with per-challenge average reliability values."""
 
     @classmethod
     def from_simulation(cls, instance: Simulation, N: int, seed: int, r: int = 5) -> ChallengeInformationSet:
+        """Generate ``N`` challenges, evaluate ``r`` times, and compute average reliability."""
         # noinspection PyTypeChecker
         return cls.from_challenge_response_set(ChallengeResponseSet.from_simulation(instance, N, seed, r))
 
     @classmethod
     def from_challenge_response_set(cls, crp_set: ChallengeResponseSet) -> ChallengeInformationSet:
+        """Construct a :class:`ChallengeReliabilitySet` from a repeated-measurement :class:`ChallengeResponseSet`."""
         return cls(
             challenges=crp_set.challenges,
             reliabilities=np.average(crp_set.responses, axis=-1),
@@ -173,6 +182,7 @@ fetchable = object()
 
 
 class LazyCRPs(ChallengeResponseSet):
+    """Lazily downloaded :class:`ChallengeResponseSet` backed by a remote ``.npz`` URL."""
     challenges = fetchable
     responses = fetchable
     N = fetchable
@@ -190,6 +200,7 @@ class LazyCRPs(ChallengeResponseSet):
             return attr
 
     def fetch(self) -> None:
+        """Download and load the remote ``.npz`` CRP dataset into memory."""
         try:
             try:
                 size = int(urllib.request.urlopen(
@@ -215,6 +226,7 @@ class LazyCRPs(ChallengeResponseSet):
 
 
 class MTZAA20:
+    """Public 4–9 XOR Arbiter PUF CRP datasets from Mursi et al. (2020)."""
     xor_arbiter_puf_4_xor = LazyCRPs(
         "https://zenodo.org/record/5215875/files/MTZAA20_4XOR_64bit_LUT_2239B_attacking_1M.txt.npz?download=1")
     xor_arbiter_puf_5_xor = LazyCRPs(
@@ -230,6 +242,7 @@ class MTZAA20:
 
 
 class AM21:
+    """Public 64-bit Arbiter and Interpose PUF CRP datasets from Aseeri & Mursi (2021)."""
     arbiter_puf_bottom_0 = LazyCRPs("https://zenodo.org/record/5221305/files/AM21_b0.npz?download=1")
     arbiter_puf_bottom_1 = LazyCRPs("https://zenodo.org/record/5221305/files/AM21_b1.npz?download=1")
     arbiter_puf_bottom_2 = LazyCRPs("https://zenodo.org/record/5221305/files/AM21_b2.npz?download=1")
@@ -240,6 +253,7 @@ class AM21:
 
 
 class CCPG21:
+    """Public FPGA PUF CRP datasets across 8 boards from CCPG (2021)."""
     hbn_board_1 = LazyCRPs("https://zenodo.org/record/5526722/files/CCPG21_board1.npz?download=1")
     hbn_board_2 = LazyCRPs("https://zenodo.org/record/5526722/files/CCPG21_board2.npz?download=1")
     hbn_board_3 = LazyCRPs("https://zenodo.org/record/5526722/files/CCPG21_board3.npz?download=1")

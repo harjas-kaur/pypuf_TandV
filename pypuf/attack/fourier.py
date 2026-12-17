@@ -1,3 +1,5 @@
+"""Low-degree Fourier approximation (LMN) modeling attack for Boolean PUFs."""
+
 import numpy as np
 from more_itertools import distinct_permutations
 from scipy.special import comb
@@ -79,17 +81,21 @@ class FourierSimulation(Simulation):
 
     @property
     def challenge_length(self) -> int:
+        """Return the number of challenge bits accepted by the Fourier model."""
         return self._challenge_length
 
     @property
     def response_length(self) -> int:
+        """Return the number of output bits."""
         return self.expansion.shape[0]
 
     def eval(self, challenges: np.ndarray) -> np.ndarray:
+        """Evaluate the Fourier expansion on the given challenges."""
         val = self.eval_chisx(to_low_degree_chisx(challenges, self.deg))
         return np.sign(val) if self.boolean else val
 
     def eval_chisx(self, chisx: np.ndarray) -> np.ndarray:
+        """Evaluate the Fourier expansion on precomputed parity basis features ``chisx``."""
         N, f = chisx.shape  # N number of inputs for prediction, f number of Fourier coefficients used for prediction
         m = self.expansion.shape[0]  # number of predictions for each input
 
@@ -104,6 +110,7 @@ class FourierSimulation(Simulation):
 
 
 class LMNAttack(OfflineAttack):
+    """Low-degree Fourier (Linial-Mansour-Nisan) modeling attack."""
 
     def __init__(self, crps: ChallengeResponseSet, deg: int = 1) -> None:
         r"""
@@ -142,6 +149,7 @@ class LMNAttack(OfflineAttack):
         self._model = None
 
     def fit(self) -> FourierSimulation:
+        """Approximate the Fourier expansion up to ``deg`` from the training CRPs."""
         return self.fit_chisx(
             to_low_degree_chisx(self.crps.challenges, self.deg),
             self.crps.responses,
@@ -149,6 +157,7 @@ class LMNAttack(OfflineAttack):
         )
 
     def fit_chisx(self, chisx: np.ndarray, Y: np.ndarray, challenge_length: int) -> FourierSimulation:
+        """Fit a :class:`FourierSimulation` directly from precomputed parity features ``chisx``."""
         # preserve original response shape and flatten after the first axis
         self.prediction_shape = Y.shape[1:]
         Y = Y.reshape((Y.shape[0], -1))
@@ -172,4 +181,5 @@ class LMNAttack(OfflineAttack):
 
     @property
     def model(self) -> Simulation:
+        """Return the fitted :class:`FourierSimulation` model."""
         return self._model

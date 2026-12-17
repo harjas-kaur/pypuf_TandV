@@ -1,3 +1,5 @@
+"""Fourier-analytic metrics (influence, total influence, noise sensitivity) for Boolean PUF functions."""
+
 from ..io import random_inputs
 from ..simulation import Simulation
 from numpy import ndarray
@@ -5,6 +7,7 @@ import numpy as np
 
 
 def flip_ith_bit(challenges: ndarray, i: int) -> ndarray:
+    """Return challenges with the ``i``-th bit flipped in ``{-1, +1}`` representation."""
     challenges = challenges[:]
     challenges[:, i] *= -1
     return challenges

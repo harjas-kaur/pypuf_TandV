@@ -1,3 +1,5 @@
+"""Temperature and supply-voltage scaling wrapper backed by :class:`TechProfile`."""
+
 from pathlib import Path
 from typing import Optional, Union
 

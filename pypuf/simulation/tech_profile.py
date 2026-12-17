@@ -1,3 +1,5 @@
+"""Technology profile definitions, validation, and Alpha-Power Law delay scaling."""
+
 from dataclasses import asdict, dataclass, field, replace
 import json
 import math
@@ -297,9 +299,11 @@ class TechProfile:
         return temp_term * volt_term
 
     def to_dict(self) -> Dict[str, Any]:
+        """Serialize the technology profile fields into a plain dictionary."""
         return asdict(self)
 
     def to_json(self, path: Union[str, Path]) -> Path:
+        """Write the technology profile to a JSON file and return its path."""
         out_path = Path(path)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(self.to_dict(), indent=2) + "\n", encoding="utf-8")
@@ -307,6 +311,7 @@ class TechProfile:
 
     @classmethod
     def from_json(cls, path: Union[str, Path]) -> "TechProfile":
+        """Load a :class:`TechProfile` from a JSON file path."""
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         return cls(**data)
 

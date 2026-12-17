@@ -1,3 +1,5 @@
+"""Deterministic pseudorandom number generator helpers."""
+
 import numpy as np
 
 

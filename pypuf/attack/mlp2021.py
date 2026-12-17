@@ -1,3 +1,5 @@
+"""Multilayer-Perceptron (MLP) modeling attack for XOR Arbiter PUFs using TensorFlow."""
+
 import logging
 from typing import List, Optional
 
@@ -21,6 +23,7 @@ class MLPAttack2021(OfflineAttack):
     """
 
     class Model(Simulation):
+        """Trained Keras MLP wrapped as a :class:`pypuf.simulation.Simulation`."""
 
         def __init__(self, keras_model: tf.keras.Model, challenge_length: int) -> None:
             super().__init__()
@@ -29,21 +32,26 @@ class MLPAttack2021(OfflineAttack):
 
         @property
         def challenge_length(self) -> int:
+            """Return the number of challenge bits accepted by the model."""
             return self._challenge_length
 
         @property
         def response_length(self) -> int:
+            """Return the response length (always 1)."""
             return 1
 
         @property
         def weights(self) -> List[ndarray]:
+            """Return the list of weight arrays for each Keras layer."""
             return [l.get_weights() for l in self.keras_model.layers]
 
         def eval(self, challenges: ndarray) -> ndarray:
+            """Predict ``{-1, +1}`` responses for the given challenges."""
             features = np.cumprod(np.fliplr(challenges), axis=1, dtype=np.int8)
             return np.sign(self.keras_model.predict(features))
 
     class EarlyStopCallback(tf.keras.callbacks.Callback):
+        """Keras callback that stops training on loss threshold, patience, or overfitting."""
 
         def __init__(self, loss_threshold: float, patience: int) -> None:
             super().__init__()
@@ -53,6 +61,7 @@ class MLPAttack2021(OfflineAttack):
             self.previous_val_loss = 0.0
 
         def on_epoch_end(self, epoch: int, logs: dict = None) -> None:
+            """Evaluate early-stopping conditions at the end of each epoch."""
             if not logs:
                 logs = {}
 
@@ -125,10 +134,12 @@ class MLPAttack2021(OfflineAttack):
 
     @staticmethod
     def loss(y_true: tf.Tensor, y_pred: tf.Tensor) -> tf.Tensor:
+        """Binary cross-entropy loss mapped from ``{-1, +1}`` labels to ``{0, 1}``."""
         return tf.keras.losses.binary_crossentropy(.5 - .5 * y_true, .5 - .5 * y_pred)
 
     @staticmethod
     def accuracy(y_true: tf.Tensor, y_pred: tf.Tensor) -> tf.Tensor:
+        """Binary classification accuracy mapped from ``{-1, +1}`` labels to ``{0, 1}``."""
         return tf.keras.metrics.binary_accuracy(.5 - .5 * y_true, .5 - .5 * y_pred)
 
     @property

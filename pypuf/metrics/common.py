@@ -1,3 +1,5 @@
+"""Common reliability, uniqueness, bias, similarity, and correlation metrics for PUFs."""
+
 import hashlib
 from typing import List, Optional, Callable
 
@@ -13,6 +15,7 @@ ResponsePostprocessing = Optional[Callable[[np.ndarray], np.ndarray]]
 
 
 def postprocessing_noop(r: np.ndarray) -> np.ndarray:
+    """Identity postprocessing function that returns responses unchanged."""
     return r
 
 

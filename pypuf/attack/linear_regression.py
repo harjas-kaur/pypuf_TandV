@@ -1,3 +1,5 @@
+"""Least-squares linear regression attack for PUFs (including optical PUF feature maps)."""
+
 from typing import Callable, Optional
 
 import numpy as np
@@ -8,13 +10,16 @@ from ..simulation.base import Simulation
 
 
 class LinearMapSimulation(Simulation):
+    """Linear simulation model defined by a feature map, weight matrix, and postprocessing."""
 
     @staticmethod
     def postprocessing_id(responses: np.ndarray) -> np.ndarray:
+        """Identity postprocessing returning raw real-valued predictions."""
         return responses
 
     @staticmethod
     def postprocessing_threshold(responses: np.ndarray) -> np.ndarray:
+        """Sign-threshold postprocessing returning ``{-1, +1}`` responses."""
         return np.sign(responses)
 
     def __init__(self, linear_map: np.ndarray, challenge_length: int,
@@ -28,20 +33,25 @@ class LinearMapSimulation(Simulation):
 
     @property
     def challenge_length(self) -> int:
+        """Return the number of challenge bits accepted by the model."""
         return self._challenge_length
 
     @property
     def response_length(self) -> int:
+        """Return the number of output dimensions."""
         return self.map.shape[1]
 
     def eval(self, challenges: np.ndarray) -> np.ndarray:
+        """Evaluate the linear map on mapped challenge features."""
         return self.postprocessing(self.feature_map(challenges) @ self.map)
 
 
 class LeastSquaresRegression(OfflineAttack):
+    """Least-squares regression modeling attack using a configurable challenge feature map."""
 
     @staticmethod
     def feature_map_linear(challenges: np.ndarray) -> np.ndarray:
+        """Identity feature map returning the raw challenge matrix."""
         return challenges
 
     @staticmethod
@@ -93,6 +103,7 @@ class LeastSquaresRegression(OfflineAttack):
         self._model = None
 
     def fit(self) -> Simulation:
+        """Fit a least-squares linear map on the training CRPs and return the model."""
         features = self.feature_map(self.crps.challenges)
         # TODO warn if more than one measurement
         linear_map = np.linalg.pinv(features) @ self.crps.responses[:, :, 0]
@@ -101,4 +112,5 @@ class LeastSquaresRegression(OfflineAttack):
 
     @property
     def model(self) -> Simulation:
+        """Return the fitted :class:`LinearMapSimulation` model."""
         return self._model

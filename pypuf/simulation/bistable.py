@@ -1,3 +1,5 @@
+"""Bistable Ring PUF and XOR Bistable Ring PUF simulation models."""
+
 import hashlib
 from pathlib import Path
 from typing import Optional, Union
