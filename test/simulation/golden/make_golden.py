@@ -6,7 +6,7 @@ import sys
 
 import numpy as np
 
-BASELINE = Path(os.environ.get("PYPUF_BASELINE", "/home/Harjas/pypuf_project/work/stage1/baseline")).resolve()
+BASELINE = Path(os.environ.get("PYPUF_BASELINE", "/home/Harjas/pypuf_project/work/archive/stage1/baseline")).resolve()
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(BASELINE))
 if not (BASELINE / "pypuf" / "__init__.py").is_file():
