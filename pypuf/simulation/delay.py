@@ -416,6 +416,18 @@ class ArbiterPUF(XORArbiterPUF):
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
                  m: Optional[float] = None, alpha: Optional[float] = None,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
+        """Initialize a single-chain Arbiter PUF simulation.
+
+        :param n: Number of challenge bits.
+        :param seed: Seed for random weight and noise generation (defaults to ``'default'`` if ``None``).
+        :param transform: Optional challenge transform (defaults to ``transform_atf``).
+        :param noisiness: Relative transient noise level (default ``0``).
+        :param temperature: Optional operating temperature in Celsius.
+        :param vdd: Optional supply voltage in Volts.
+        :param m: Optional temperature mobility exponent override.
+        :param alpha: Optional velocity saturation index override.
+        :param profile: Optional technology profile name, JSON path, or ``TechProfile``.
+        """
         super().__init__(
             n=n,
             k=1,
@@ -496,6 +508,18 @@ class LightweightSecurePUF(XORArbiterPUF):
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
                  m: Optional[float] = None, alpha: Optional[float] = None,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
+        """Initialize a Lightweight Secure PUF simulation (requires even ``n``).
+
+        :param n: Number of challenge bits (must be even).
+        :param k: Number of parallel Arbiter chains combined by XOR.
+        :param seed: Seed for random weight and noise generation.
+        :param noisiness: Relative transient noise level (default ``0``).
+        :param temperature: Optional operating temperature in Celsius.
+        :param vdd: Optional supply voltage in Volts.
+        :param m: Optional temperature mobility exponent override.
+        :param alpha: Optional velocity saturation index override.
+        :param profile: Optional technology profile name, JSON path, or ``TechProfile``.
+        """
         super().__init__(
             n,
             k,
@@ -539,6 +563,18 @@ class RandomTransformationPUF(XORArbiterPUF):
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
                  m: Optional[float] = None, alpha: Optional[float] = None,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
+        """Initialize a Random Transformation XOR Arbiter PUF simulation.
+
+        :param n: Number of challenge bits.
+        :param k: Number of parallel Arbiter chains combined by XOR.
+        :param seed: Seed for random weight and noise generation.
+        :param noisiness: Relative transient noise level (default ``0``).
+        :param temperature: Optional operating temperature in Celsius.
+        :param vdd: Optional supply voltage in Volts.
+        :param m: Optional temperature mobility exponent override.
+        :param alpha: Optional velocity saturation index override.
+        :param profile: Optional technology profile name, JSON path, or ``TechProfile``.
+        """
         super().__init__(
             n,
             k,
@@ -772,6 +808,18 @@ class PermutationPUF(XORArbiterPUF):
                  temperature: Optional[float] = None, vdd: Optional[float] = None,
                  m: Optional[float] = None, alpha: Optional[float] = None,
                  profile: Optional[Union[str, Path, TechProfile]] = None) -> None:
+        """Initialize a Permutation XOR Arbiter PUF simulation.
+
+        :param n: Number of challenge bits.
+        :param k: Number of parallel Arbiter chains combined by XOR.
+        :param seed: Seed for random weight and noise generation.
+        :param noisiness: Relative transient noise level (default ``0``).
+        :param temperature: Optional operating temperature in Celsius.
+        :param vdd: Optional supply voltage in Volts.
+        :param m: Optional temperature mobility exponent override.
+        :param alpha: Optional velocity saturation index override.
+        :param profile: Optional technology profile name, JSON path, or ``TechProfile``.
+        """
         super().__init__(
             n,
             k,
@@ -803,6 +851,18 @@ class InterposePUF(Simulation):
 
         ``interpose_pos`` defaults to ``n // 2`` and must be in the inclusive
         range ``0 <= interpose_pos <= n``.
+
+        :param n: Number of challenge bits.
+        :param k_down: Number of chains in the lower XOR Arbiter PUF.
+        :param k_up: Number of chains in the upper XOR Arbiter PUF (default ``1``).
+        :param interpose_pos: Bit position in ``[0, n]`` where the upper bit is inserted (default ``n // 2``).
+        :param seed: Seed for random weight and noise generation.
+        :param noisiness: Relative transient noise level (default ``0.05``).
+        :param temperature: Optional operating temperature in Celsius.
+        :param vdd: Optional supply voltage in Volts.
+        :param m: Optional temperature mobility exponent override.
+        :param alpha: Optional velocity saturation index override.
+        :param profile: Optional technology profile name, JSON path, or ``TechProfile``.
         """
         super().__init__()
         if seed is None:

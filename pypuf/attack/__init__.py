@@ -1,4 +1,36 @@
-"""Modeling and cryptanalysis attacks for Physically Unclonable Functions."""
+"""
+# PUF Modeling & Cryptanalysis Attacks
+
+This module implements machine-learning and Fourier modeling attacks against
+simulated or hardware PUFs using `pypuf.io.ChallengeResponseSet`.
+
+- **`LRAttack2021`**: Logistic Regression attack (requires `pypuf-tandv[ml]`).
+- **`MLPAttack2021`**: Multi-Layer Perceptron attack for XOR / Interpose PUFs
+  (requires `pypuf-tandv[ml]`).
+- **`LMNAttack`**: Low-degree Fourier / LMN attack (no TensorFlow required).
+- **`LeastSquaresRegression`**: Linear least-squares baseline (no TensorFlow required).
+
+## Quick Example
+
+```python
+import pypuf.attack
+import pypuf.io
+import pypuf.metrics
+import pypuf.simulation
+
+puf = pypuf.simulation.ArbiterPUF(
+    n=64, seed=1, noisiness=0.02, profile="ptm_45nm_hp", temperature=85.0, vdd=0.9
+)
+crps = pypuf.io.ChallengeResponseSet.from_simulation(puf, N=5000, seed=2)
+
+attack = pypuf.attack.LRAttack2021(crps, seed=3, k=1, bs=1000, lr=0.01, epochs=100)
+attack.fit()
+model = attack.model
+
+test_crps = pypuf.io.ChallengeResponseSet.from_simulation(puf, N=1000, seed=99)
+print("Attack accuracy:", pypuf.metrics.accuracy(model, test_crps))
+```
+"""
 
 from .fourier import LMNAttack
 from .linear_regression import LeastSquaresRegression

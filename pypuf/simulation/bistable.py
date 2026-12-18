@@ -79,6 +79,17 @@ class BistableRingPUF(XORBistableRingPUF):
         alpha: Optional[float] = None,
         profile: Optional[Union[str, Path, TechProfile]] = None,
     ) -> None:
+        """
+        Initializes a Bistable Ring PUF simulation.
+
+        :param n: Number of challenge bits.
+        :param weights: 1D array of weight values of shape ``(n + 1,)``.
+        :param temperature: Optional operating temperature in Celsius.
+        :param vdd: Optional supply voltage in Volts.
+        :param m: Temperature mobility exponent override.
+        :param alpha: Velocity saturation index override.
+        :param profile: Optional technology profile name, path, or TechProfile instance.
+        """
         if weights.shape != (n + 1,):
             raise ValueError(f"Weights must be given as an array of length n+1 = {n+1}, but an array of shape "
                              f"{weights.shape} was given.")
