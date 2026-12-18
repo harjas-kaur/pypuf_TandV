@@ -51,8 +51,8 @@ puf = pypuf.simulation.ArbiterPUF(
 challenges = pypuf.io.random_inputs(n=64, N=1000, seed=2)
 responses = puf.eval(challenges)
 
-# 3. Sweep another operating point on the same physical PUF instance
-responses_hot = puf.r_eval(challenges, T=110.0, vdd=0.85)
+# 3. Sweep another operating point on the same physical PUF instance (5 repetitions)
+responses_hot = puf.r_eval(5, challenges, temperature=110.0, vdd=0.85)
 
 # 4. Measure silicon-style GRR against an 11-vote noisy nominal reference
 ref = pypuf.metrics.nominal_reference(puf, N=1000, seed=2, votes=11)

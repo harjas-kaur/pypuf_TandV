@@ -133,7 +133,7 @@ All delay PUFs accept these optional PVT arguments (all default to `None`):
 ## Evaluating Challenges & Sweeping `(T, V)` Corners
 
 - **`puf.eval(challenges)`**: Returns binary responses in `{-1, +1}` of shape `(N,)` (or `(N, m)` for `IntegratedOpticalPUF`) at the PUF's configured environment.
-- **`puf.r_eval(challenges, T=..., vdd=...)`**: Temporarily evaluates the **same physical PUF instance** (same weights and per-path $\\Delta V_{\\text{th}}$ mismatch) at a new temperature `T` (°C) and/or supply voltage `vdd` (V), then restores the original environment. Accepts `T`, `vdd`, `m`, and `alpha` overrides.
+- **`puf.r_eval(r, challenges, temperature=..., vdd=..., profile=...)`**: Temporarily evaluates the **same physical PUF instance** `r` times (same weights and per-path $\Delta V_{\text{th}}$ mismatch) at a new `temperature` (°C), `vdd` (V), and/or `profile`, returning shape `(N, response_length, r)`, then restores the original environment.
 
 ```python
 from pypuf.io import random_inputs
@@ -144,8 +144,8 @@ print(list_tech_profiles())  # available built-in technology presets
 puf = ArbiterPUF(n=64, seed=7, noisiness=0.03, profile="ptm_45nm_hp")
 c = random_inputs(n=64, N=500, seed=10)
 
-r_nom = puf.eval(c)                   # at nominal (25 °C, 1.0 V for ptm_45nm_hp)
-r_hot = puf.r_eval(c, T=85.0, vdd=0.9)  # same chip at 85 °C, 0.9 V
+r_nom = puf.eval(c)                                     # single read at nominal (25 °C, 1.0 V)
+r_hot = puf.r_eval(5, c, temperature=85.0, vdd=0.9)     # 5 reads of the same chip at 85 °C, 0.9 V
 ```
 """
 

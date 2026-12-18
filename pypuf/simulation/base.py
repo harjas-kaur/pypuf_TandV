@@ -207,8 +207,10 @@ class LTFArray(Simulation):
     Additive Delay Model of Arbiter PUFs, i.e. functions :math:`f` of the form
 
     .. math::
+        \begin{aligned}
         f: \{-1,1\}^n \to \{-1,1\}, f(c) &= \text{sgn } \hat{f}(c), \\
         \hat{f}: \{-1,1\}^n \to \mathbb{R}, \hat{f}(x) &= \prod_{l=1}^k (b_l + \sum_{i=1}^n W_{l,i} \cdot x_i ),
+        \end{aligned}
 
     where :math:`n, k` are natural numbers (positive ``int``) specifying the size of the `LTFArray`,
     :math:`W \in \mathbb{R}^{k \times n}` are the `weights` of the linear threshold functions, and
@@ -240,8 +242,10 @@ class LTFArray(Simulation):
     Given such a function, ``LTFArray`` will evaluate
 
     .. math::
+        \begin{aligned}
         f: \{-1,1\}^n \to \{-1,1\}, f(c) &= \text{sgn } \hat{f}(c), \\
         \hat{f}: \{-1,1\}^n \to \mathbb{R}, \hat{f}(x) &= \prod_{l=1}^k (b_l + \langle W_l, \lambda_l(x) \rangle ).
+        \end{aligned}
 
     .. warning::
         In above definition, the :math:`\lambda_i` are different from preprocessing functions implemented in hardware.
